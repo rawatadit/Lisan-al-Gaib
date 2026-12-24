@@ -35,7 +35,7 @@ export class HoldView {
   ground(x, z) { return this.W.height(x, z) + (this.W.onRock(x, z) ? 0 : this.v.land.lift(x, z)); }
   body(name) { return this.bodies[name] ||= new Body(this.g, LOOKS[name]); }
   // Who stands at the basin today
-  stand(names) { for (const n in this.bodies) { const b = this.bodies[n], on = names.includes(n); b.root.visible = on; if (b.scarfMesh) b.scarfMesh.visible = on; } this.cast = names.map((n, i) => { const b = this.body(n); b.root.visible = true; b.fresh = true; const w = names.length; return { b, x: (i - (w - 1) / 2) * (innerWidth < innerHeight * 0.9 ? 1.25 : 2.1), z: 13.4 - 0.25 * (i % 2), ph: R() * 6 }; }); }
+  stand(names) { for (const n in this.bodies) { const b = this.bodies[n], on = names.includes(n); b.root.visible = on; if (b.scarfMesh) b.scarfMesh.visible = on; } this.cast = names.map((n, i) => { const b = this.body(n); b.root.visible = true; b.fresh = true; const w = names.length; return { b, x: (i - (w - 1) / 2) * Math.min(innerWidth < innerHeight * 0.9 ? 1.25 : 2.1, 4.9 / Math.max(1, w - 1)), z: 13.4 - 0.25 * (i % 2), ph: R() * 6 }; }); }
   crowd(n) { while (this.people.length < n) { const [x, z] = this.spot(); this.people.push({ x, z, gx: x, gz: z, face: R() * 6.28, wait: R() * 8, sp: 0, ph: R() * 6, tint: 0.75 + 0.5 * R(), s: 0.94 + 0.12 * R() }); } this.people.length = Math.max(0, n); }
   spot() { for (let i = 0; i < 40; i++) { const a = R() * 6.28, r = 9 + 24 * Math.sqrt(R()), x = Math.sin(a) * r, z = Math.cos(a) * r; if (this.W.noSpire(x, z, 1.5) && (z > 21 || Math.abs(x) > 7 || z < 0) && Object.values(PLOTS).every(p => Math.hypot(p.x - x, p.z - z) > 6.5)) return [x, z]; } return [0, 26]; }
 

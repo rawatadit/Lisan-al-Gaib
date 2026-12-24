@@ -35,6 +35,7 @@ const LOAD = {
   6: () => import('./ride/six.js'),
   7: () => import('./ride/seven.js'),
   8: () => import('./clans/index.js'),
+  9: () => import('./war/index.js'),
 };
 export const built = id => id <= 3 || !!LOAD[id];
 
@@ -74,7 +75,7 @@ export class Levels {
     if (!this.live) return; S.complete(this.id, r); this.card(this.id, r);
   }
   // Also used for level 3, which ends outside this file.
-  card(id, r) { const n = S.level(id + 1), go = n && built(n.id); this.id = id; body.classList.add('level'); this.on = true; const stats = [...(r.stats || [])]; if (r.trust) stats.push([(r.trust > 0 ? '+' : '') + r.trust, 'trust']); if (r.water) stats.push(['+' + r.water, 'litres of water']); if (r.spice) stats.push(['+' + r.spice, 'spice']); this.end(r.title || S.level(id).name, r.text, stats, r.legend ? `They tell it like this: ${r.legend.told}` : '', go ? `Next: ${n.name}` : 'Back to camp', go ? () => this.play(n.id) : () => this.leave(), true); $('lvcamp').hidden = !go; }
+  card(id, r) { const n = S.level(id + 1), go = n && built(n.id); this.id = id; body.classList.add('level'); this.on = true; const stats = [...(r.stats || [])]; if (r.trust) stats.push([(r.trust > 0 ? '+' : '') + r.trust, 'trust']); if (r.water) stats.push([(r.water > 0 ? '+' : '') + r.water, 'litres of water']); if (r.spice) stats.push(['+' + r.spice, 'spice']); this.end(r.title || S.level(id).name, r.text, stats, r.legend ? `They tell it like this: ${r.legend.told}` : '', go ? `Next: ${n.name}` : 'Back to camp', go ? () => this.play(n.id) : () => this.leave(), true); $('lvcamp').hidden = !go; }
   fail({ title = 'The desert wins', text = '' } = {}) { if (!this.live) return; this.end(title, text, [], '', 'Try again', () => this.play(this.id)); $('lvcamp').hidden = false; }
   close() { this.live = false; this.paused = false; this.off?.forEach(f => f()); this.off = []; try { this.lv?.stop(); } catch (e) { console.error(e); } this.lv = null; $('lvroot').replaceChildren(); if (this.keep) for (const k in this.keep) U[k].value = this.keep[k]; this.keep = null; $('lvpause').hidden = $('lvend').hidden = true; $('lvtoast').className = $('lvsay').className = ''; this.on = false; body.classList.remove('level', 'touch'); }
   async leave() { await this.fade(1, 0.35); this.close(); this.hooks.camp(); this.fade(0, 0.6); }
