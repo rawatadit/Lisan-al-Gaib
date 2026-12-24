@@ -1,5 +1,5 @@
 // Every tuning number and goal for the worm riding levels (6 and 7). Metres, seconds, radians.
-// The worm is 88 metres long, so it is slow and heavy: Aditya asked for that. Its size does the work, not its speed.
+// The worm is 88 metres long, so it is slow and heavy on purpose. Its size does the work, not its speed.
 export const R = {
   cruise: 14.5, surge: 21, slow: 8.5, turn: 0.36, surgeTurn: 0.27, slowTurn: 0.5, weight: 1.7, ride: 3, seat: 12,
   dip: 0.6, leapUp: 16.5, leapSpeed: 19, gravity: 11.5, leapRest: 3.5, slam: 21,

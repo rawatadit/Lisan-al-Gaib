@@ -1,16 +1,22 @@
 // The Blender-built ornithopter. Drop-in for Ornithopter in craft.js: same .group, .body and frame(dt, {beat, tuck, legs, heat, bank, load}).
 // Stands 1.75 above the ground when parked.
 import * as THREE from 'three';
-import { GLTFLoader } from './GLTFLoader.js';
 import { U, V, clamp, lerp, wire, std } from './gl.js';
 const at = f => new URL(`../model/${f}`, import.meta.url).href;
 // Phones get half-size sheets, to spare their memory.
 const half = t => { const i = t.image; if (i.width <= 2048) return; const c = document.createElement('canvas'); c.width = i.width / 2; c.height = i.height / 2; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); t.image = c; };
 const pic = (f, srgb, tick, low) => new THREE.TextureLoader().loadAsync(at(f)).then(t => { if (low) half(t); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; tick?.(); return t; });
+// The model: named parts in a tree, with their buffers as base64.
+const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, attr = (a, n, norm) => new THREE.BufferAttribute(a, n, norm);
+const model = () => fetch(at('ornithopter.json')).then(r => { if (!r.ok) throw Error('no ornithopter file'); return r.json(); }).then(j => {
+  const parts = j.meshes.map(m => { const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(new Float32Array(raw(m.p)), 3)); g.setAttribute('normal', attr(new Int16Array(raw(m.n)), 3, true)); g.setAttribute('uv', attr(new Float32Array(raw(m.u)), 2)); if (m.t) g.setAttribute('tangent', attr(new Int8Array(raw(m.t)), 4, true)); g.setIndex(attr(new (m.wide ? Uint32Array : Uint16Array)(raw(m.i)), 1)); g.computeBoundingSphere(); return { g, mat: Object.assign(new THREE.MeshBasicMaterial(), { name: m.mat }) }; });
+  const node = i => { const n = j.nodes[i], q = parts[n.mesh], o = q ? new THREE.Mesh(q.g, q.mat) : new THREE.Group(); o.name = n.name; if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale); for (const c of n.children || []) o.add(node(c)); return o; };
+  const scene = new THREE.Group(); scene.add(...j.roots.map(node)); return { scene };
+});
 const lamp = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
 
 export async function loadHero(tick, low) {
-  const [gltf, color, normal, orm, wing, wingN] = await Promise.all([new GLTFLoader().loadAsync(at('ornithopter.glb')).then(g => (tick?.(), g)), pic('color.webp', true, tick, low), pic('normal.webp', false, tick, low), pic('orm.webp', false, tick), pic('wing.webp', true, tick), pic('wing_n.webp', false, tick)]);
+  const [gltf, color, normal, orm, wing, wingN] = await Promise.all([model().then(g => (tick?.(), g)), pic('color.webp', true, tick, low), pic('normal.webp', false, tick, low), pic('orm.webp', false, tick), pic('wing.webp', true, tick), pic('wing_n.webp', false, tick)]);
   // Painted hull: colour, bumps, roughness and metal all come from the baked sheet. Fine sand grain is added up close.
   const hull = wire(std(0xffffff, 1, 1, { map: color, normalMap: normal, roughnessMap: orm, metalnessMap: orm, envMapIntensity: 1.15 }), { vpars: 'varying vec3 vO,vOn;', vertex: '#include <begin_vertex>\n vO=position; vOn=normal;', fpars: 'varying vec3 vO,vOn;', land: true,
     surf: 'cav=texture2D(roughnessMap,vRoughnessMapUv).r; vec4 g=tri(tGrain,vO,normalize(vOn),1.9); wn=normalize(wn+g.xyz*.045); diffuseColor.rgb*=.88+.24*g.w; roughnessFactor=clamp(roughnessFactor+(g.w-.5)*.16,.24,1.);' });
