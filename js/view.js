@@ -7,19 +7,20 @@ import { Land } from './land.js';
 import { Worm } from './worm3d.js';
 import { Dust } from './dust.js';
 import { Player, Camp, pegs } from './props.js';
+import { Flyer, loadFlyer } from './flyer.js';
 
 export class View {
   constructor(canvas, calm) {
     this.calm = calm; const low = this.low = matchMedia('(pointer:coarse)').matches;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NoToneMapping;
-    this.ratio = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5); this.slow = 0; loadTextures(low ? 4 : 8);
+    this.ratio = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5); this.slow = 0; loadTextures(low ? 4 : 8); this.ready = loadFlyer(low); this.craft = new Flyer(true);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.3, 1600);
     this.sky = new Sky(this.scene, r, low); this.sun = this.sky.sun; this.post = new Post(r, low); this.land = new Land(this, low); this.player = new Player(this.scene); this.worm = new Worm(this.scene, low); this.dust = new Dust(this.scene, low, calm); this.pegs = pegs(this.scene);
     this.shake = 0; this.camPos = V(0, 20, 30); this.look = V(0, 2, 0); this.world = null; this.fov = 60;
   }
   setWorld(W) {
-    if (this.group) { this.scene.remove(this.group); this.group.traverse(o => { o.geometry?.dispose(); }); }
-    this.world = W; const g = this.group = new THREE.Group(); this.scene.add(g); this.land.build(W, g); this.camp = new Camp(W, g);
+    if (this.group) { this.group.remove(this.craft.group); this.scene.remove(this.group); this.group.traverse(o => { o.geometry?.dispose(); }); }
+    this.world = W; const g = this.group = new THREE.Group(); this.scene.add(g); this.land.build(W, g); this.camp = new Camp(W, g, this.craft);
   }
   clearSteps() { this.land.clearSteps(); }
   burst(x, z, k = 1) { this.dust.burst(this.world, x, z, k); this.land.crater(x, z); }

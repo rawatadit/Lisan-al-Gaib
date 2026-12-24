@@ -4,7 +4,8 @@ import { U, AIR, NOISE, V, clamp, lerp, smooth, wire, std, surface, noise3 } fro
 import { LIFT, SAND, FP } from './land.js';
 import { CUT, WIDE, Z0, NX, NZ, ZONES as Z } from './course.js';
 import { F } from './config.js';
-import { Ornithopter, Raider, rocket } from './craft.js';
+import { Raider, rocket } from './craft.js';
+import { Flyer } from './flyer.js';
 const rnd = () => Math.random() - 0.5, DAY = 0.5, STEP = 50;
 
 export class FlightView {
@@ -13,7 +14,7 @@ export class FlightView {
     const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; this.white = white;
     const flat = { value: V(0, 0, 0) }; this.mat = wire(std(0xffffff, 0.97), { sun: 'vSun', uniforms: { ...view.land.u, uSpice: { value: [new THREE.Vector4(0, -99999, 1, 0)] }, uPatch: flat }, fpars: FP(1) + 'varying float vSun;', surf: SAND(1).replace('texture2D(tRock,vWp.xz*.13).b', 'tri(tRock,vWp,wn,.13).w'), vpars: `attribute float rock,sun; varying float vRock,vChurn,vSun; ${LIFT}`,
       normal: 'vec2 L=vec2(0.),dl=vec2(0.); if(distance(position.xz,uStrike.xy)<110.){ L=lift(position.xz)*(1.-rock); vec2 e=vec2(1.2,0.); dl=(vec2(lift(position.xz+e.xy).x,lift(position.xz+e.yx).x)-lift(position.xz).x)/1.2*(1.-rock); } vec3 objectNormal=normalize(normal+vec3(-dl.x,0.,-dl.y));', vertex: 'vec3 transformed=position; transformed.y+=L.x; vRock=rock; vChurn=L.y; vSun=sun;' });
-    this.ship = new Ornithopter(); g.add(this.ship.group); this.raiders = Array.from({ length: 6 }, () => { const r = new Raider(); r.group.visible = false; g.add(r.group); return r; });
+    this.ship = new Flyer(); g.add(this.ship.group); this.raiders = Array.from({ length: 6 }, () => { const r = new Raider(); r.group.visible = false; g.add(r.group); return r; });
     const spark = new THREE.PointLight(0xffa050, 0, 120, 1.6); this.spark = spark; g.add(spark);
     this.shots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 13), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 1.5, 0.4) }), 90); this.shots.frustumCulled = false; g.add(this.shots);
     const ringMat = () => new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { lock: { value: 0 }, k: { value: 0 }, uTime: U.uTime }, vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec2 v; uniform float lock,k,uTime; void main(){ float r=length(v),a=atan(v.y,v.x),w=fwidth(r)*1.2; float ring=smoothstep(.035+w,.018,abs(r-1.)); float dash=mix(smoothstep(.1,.25,abs(fract(a*1.2732+uTime*.35)-.5)),1.,lock); float close=smoothstep(.016+w,.006,abs(r-mix(1.75,1.,k)))*(1.-lock); float fill=(1.-smoothstep(.95,1.,r))*mix(.0,.07+.04*sin(uTime*40.),lock); float tick=(1.-lock)*step(.995,abs(cos(a*2.)))*step(1.,r)*step(r,1.22); float o=max(max(ring*dash,close*.75),max(fill,tick)); if(o<.01) discard; gl_FragColor=vec4(mix(vec3(2.6,1.1,.3),vec3(5.,.35,.1),lock),o); }` });

@@ -1,6 +1,5 @@
 // The smuggler, the camp, the flyer and the knockers.
 import * as THREE from 'three';
-import { Ornithopter } from './craft.js';
 import { U, V, C, clamp, lerp, wire, std, cloth, metal, surface, weld, noise3 } from './gl.js';
 const add = (p, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 const tube = (r0, r1, h, n = 14) => new THREE.CylinderGeometry(r1, r0, h, n, 1), ball = (r, a = 24, b = 16) => new THREE.SphereGeometry(r, a, b), box = (x, y, z) => new THREE.BoxGeometry(x, y, z, 2, 2, 2);
@@ -47,7 +46,7 @@ export class Player {
 }
 
 export class Camp {
-  constructor(W, g) {
+  constructor(W, g, craft) {
     const y = (x, z) => W.height(x, z), wood = wire(std(0x3a2418, 0.85), { land: true, vpars: 'varying vec3 vO;', vertex: '#include <begin_vertex>\n vO=position;', fpars: 'varying vec3 vO;', surf: 'float r=fbm(vec2(vO.x*14.+vO.z*11.,vO.y*1.2)); diffuseColor.rgb*=.55+1.1*r; vec4 k=tri(tGrain,vO,wn,.5); wn=normalize(wn+k.xyz*.2);' }), red = cloth(0x9c2f1c), sack = cloth(0x8d6d49), hull = metal(0x3a4845, 0.5, 0.4), dark = metal(0x2a2b2e, 0.5, 0.7), brass = metal(0x9c6b35, 0.38, 0.85);
     const tent = new THREE.Group(); tent.position.set(-8.5, y(-8.5, -4), -4); tent.rotation.y = 0.5; g.add(tent); const cor = [[-3, -2.4, 2.6], [3, -2.4, 2.6], [-3, 2.4, 3.5], [3, 2.4, 3.5]];
     for (const [a, b, h] of cor) { add(tent, tube(0.08, 0.055, h + 0.2), wood, a, h / 2, b); const l = 2.4, o = Math.sign(b); add(tent, tube(0.014, 0.014, Math.hypot(l, h), 5), sack, a, h / 2, b + o * l / 2, -o * Math.atan2(l, h)); }
@@ -60,7 +59,7 @@ export class Camp {
     this.light = new THREE.PointLight(0xff9a4a, 60, 45, 1.7); this.light.position.set(1, y(1, 3) + 5, 3); g.add(this.light);
     const top = y(10, -6) + 14.5; add(g, tube(0.13, 0.07, 15), wood, 10, top - 7.5, -6); this.flag = add(g, new THREE.PlaneGeometry(5, 1.5, 36, 8), red, 12.6, top - 1, -6);
     // The ornithopter. It flies the haul out in the second milestone (flight.js).
-    this.craft = new Ornithopter(); const f = this.flyer = this.craft.group; f.position.set(4.5, y(4.5, -2) + 2.33, -2); f.rotation.y = -0.65; g.add(f); this.craft.wings.frame(0, 0, 0.35);
+    this.craft = craft; const f = this.flyer = this.craft.group; f.position.set(4.5, y(4.5, -2) + 2.33, -2); f.rotation.y = -0.65; g.add(f); craft.state = { beat: 0, tuck: 0.35, legs: 0, heat: 0 }; craft.frame(0, { tuck: 0.35 });
   }
   frame(t) { const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 2.5; p.setZ(i, (Math.sin(x * 1.6 - t * 6 + p.getY(i) * 0.6) * 0.13 + 0.04 * Math.sin(x * 4 - t * 11)) * x); } p.needsUpdate = true; this.flag.geometry.computeVertexNormals(); this.light.intensity = 25 + (260 * U.uNight.value) * (0.93 + 0.07 * Math.sin(t * 11) * Math.sin(t * 7.3)); this.lamps.forEach((l, i) => l.rotation.z = 0.09 * Math.sin(t * 2 + i)); this.flyer.rotation.z = Math.sin(t * 0.8) * 0.004; }
 }

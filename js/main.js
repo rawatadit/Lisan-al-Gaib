@@ -148,10 +148,11 @@ function tick(dt) {
 }
 function loop(t) { requestAnimationFrame(loop); const raw = t - last; last = t; if (raw > 0 && raw < 500) view.pace(raw); tick(Math.min(0.05, raw / 1000)); }
 
-function boot() {
+async function boot() {
   camp();
   try { view = new View(canvas, calm); } catch { $('wait').textContent = 'This browser has 3D graphics (WebGL) turned off, so the desert can’t be drawn. Try another browser.'; return; }
-  loadWorld(); idle(); size(); addEventListener('resize', size); $('wait').hidden = true; $('go').hidden = $('flyBtn').hidden = false;
+  loadWorld(); idle(); $('wait').textContent = 'Rolling out the ornithopter…'; await Promise.race([view.ready, new Promise(r => setTimeout(r, 12000))]); // slow line: start with the simple one, the model follows
+  size(); addEventListener('resize', size); $('wait').hidden = true; $('go').hidden = $('flyBtn').hidden = false;
   flight = new FlightMode(view, { world: () => world, idle: () => { idle(); return run; }, done: () => { idle(); camp(); size(); $('flyBtn').focus({ preventScroll: true }); } });
   if (!window.__manual) requestAnimationFrame(t => { last = t; loop(t); });
   window.sandwake = { flight, get run() { return run; }, view, ctl, tick, begin, key, once, T }; // handy in the console
