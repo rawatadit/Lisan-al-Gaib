@@ -90,6 +90,9 @@ export class Ornithopter {
   }
 }
 
+export function rocket() { // shared shape for both sides' missiles
+  const M = mats(), k = new Kit(); k.add(M.steel, tube(0.16, 0.16, 2, 14), 0, 0, 0, Math.PI / 2); k.add(M.blood, new THREE.ConeGeometry(0.16, 0.6, 14), 0, 0, 1.3, Math.PI / 2); for (let i = 0; i < 4; i++) k.add(M.dark, box(0.04, 0.7, 0.5), Math.cos(i * 1.571) * 0.25, Math.sin(i * 1.571) * 0.25, -0.8, 0, 0, i * 1.571 - 1.571); k.add(lamp(9, 4.5, 1.6), ball(0.24, 12, 8), 0, 0, -1.15); return k.into(new THREE.Group());
+}
 export class Raider {
   constructor() {
     const g = this.group = new THREE.Group(), body = this.body = new THREE.Group(); g.add(body); const S = Raider.shared ||= Raider.make(); // every copy reuses the same geometry

@@ -31,6 +31,8 @@ export const MILESTONES = [{
   goals: [
     { id: 'reach', text: 'Reach the storm', done: r => r.home },
     { id: 'feed', text: 'Feed a raider to the worm', done: r => r.worm > 0 },
+    { id: 'missile', text: 'Shoot down a raider', done: r => r.shotDown > 0 },
+    { id: 'dive', text: 'Pull out of a dive so late a raider crashes', done: r => r.dived > 0 },
     { id: 'arches', text: 'Fly through both rock arches', done: r => r.arches >= 2 },
     { id: 'cargo', text: 'Deliver more spice than you left with', done: r => r.home && r.cargo > r.cargo0 },
     { id: 'clean', text: 'Arrive with 80% of your hull', done: r => r.home && r.hull >= 0.8 },
@@ -38,7 +40,9 @@ export const MILESTONES = [{
 }];
 // The ornithopter chase. Speeds in metres a second.
 export const F = {
-  speed: 50, fast: 78, turn: 0.72, climb: 0.52, agile: 3.4, ceiling: 74, boostUse: 0.3, boostGain: 0.075,
+  speed: 50, fast: 78, turn: 0.72, climb: 0.52, agile: 3.4, ceiling: 74, sky: 122,
+  dive: 114, divePitch: 1, brake: 16, brakeTime: 1.1, brakeCooldown: 7, overTime: 6,
+  missiles: 4, lockTime: 0.7, lockAngle: 0.3, lockRange: 300, missile: 185, flares: 4, seeker: 42, seekerHit: 16, boostUse: 0.3, boostGain: 0.075,
   rollTime: 0.55, rollCooldown: 1.9, rollSpeed: 30, hull: 100, shot: 4, mine: 12, wall: 16, scrape: 7, maul: 34, spill: 0.6, bloom: 4,
   burst: 9, spread: 2.6, hitRadius: 3.6, flight: 0.22, wake: 0.34, leap: 66, contract: 60,
 };

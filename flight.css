@@ -32,3 +32,8 @@
 .touch #fradar{bottom:auto;top:108px;left:16px;width:110px}.touch #fmap{width:110px;height:110px}
 @media(max-width:760px){#flyBtn{width:100%}#fleft{width:130px;left:16px}#fspice{font-size:32px}#fway{width:34vw;font-size:14px}#ftoast{top:27%;font-size:22px}.touch #fprompt{bottom:auto;top:250px;width:88vw;font-size:17px}#fleft span{display:none}#cap2{font-size:20px}}
 @media(max-height:480px){.fly.touch #fpads{grid-template-columns:auto auto;bottom:14px}#ftB{grid-column:2}.touch #fprompt{bottom:14px;width:40vw}#fend{place-items:start center}}
+#fsight{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .15s}#fsight.on{opacity:1}#fsight svg{position:absolute;width:92px;height:92px;margin:-46px;fill:none;stroke:var(--ink);stroke-width:4;overflow:visible}#fsight circle{stroke-width:3;stroke-dasharray:100;transform:rotate(-90deg)}#fsight.lock svg{stroke:var(--spice);stroke-width:6}
+#fwarn{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);opacity:0}#fwarn.on{opacity:1}#fwarn b{display:block;background:var(--red);color:#260a10;border-radius:6px;padding:5px 14px;font-size:20px;text-shadow:none;white-space:nowrap}
+.fly.touch #fpads{grid-template-columns:auto auto}.touch #fpads button{width:80px}#fpads #ftF{background:var(--ink);color:var(--plum)}
+@media(max-width:760px){.touch #fwarn{bottom:auto;top:320px}}
+@media(max-height:480px){.fly.touch #fpads{grid-template-columns:repeat(3,auto)}.touch #fpads button{width:74px;height:52px}#fpads #ftB{grid-column:auto;width:74px;height:52px;font-size:16px}}
