@@ -6,17 +6,18 @@ export class Dust {
   constructor(scene, low, calm) {
     const n = this.n = low ? 900 : 1700, g = new THREE.BufferGeometry(), at = (k, s) => { const a = new THREE.BufferAttribute(new Float32Array(n * s), s); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }; this.calm = calm; this.low = low;
     this.p = at('position', 3); this.a = at('info', 4); this.v = new Float32Array(n * 3); for (const k of ['life', 'max', 'grav', 'grow', 'base', 'op', 'spin', 'drag']) this[k] = new Float32Array(n); this.max.fill(1); this.kind = new Uint8Array(n); this.i = 0; this.scale = { value: 500 };
-    const m = new THREE.ShaderMaterial({ uniforms: { ...U, scale: this.scale }, transparent: true, depthWrite: false, vertexShader: `attribute vec4 info; uniform float scale; varying vec4 vi; varying vec3 wp; varying vec3 sd; uniform vec3 uLightDir; void main(){ vi=info; wp=position; vec4 q=viewMatrix*vec4(position,1.); sd=mat3(viewMatrix)*uLightDir; gl_PointSize=min(info.w>.5?scale*.012:900.,info.x*scale/max(.6,-q.z)); vi.y*=smoothstep(1.,4.+info.x,-q.z); gl_Position=projectionMatrix*q; }`,
+    const m = new THREE.ShaderMaterial({ uniforms: { ...U, scale: this.scale }, transparent: true, depthWrite: false, vertexShader: `attribute vec4 info; uniform float scale; varying vec4 vi; varying vec3 wp; varying vec3 sd; uniform vec3 uLightDir; void main(){ vi=info; wp=position; vec4 q=viewMatrix*vec4(position,1.); sd=mat3(viewMatrix)*uLightDir; gl_PointSize=min(info.w>.5&&info.w<2.5?scale*.012:900.,info.x*scale/max(.6,-q.z)); vi.y*=smoothstep(1.,4.+info.x,-q.z); gl_Position=projectionMatrix*q; }`,
       fragmentShader: `varying vec4 vi; varying vec3 wp,sd; uniform sampler2D tPuff; ${AIR}
         void main(){ vec2 q=gl_PointCoord-.5; float cs=cos(vi.z),sn=sin(vi.z); mat2 R=mat2(cs,sn,-sn,cs); vec2 u=R*q; if(max(abs(u.x),abs(u.y))>.5) discard;
           vec3 light=uAmb*1.15+uSun*.42;
+          if(vi.w>2.5){ vec3 t=texture2D(tPuff,u+.5).rgb; float a=t.b*vi.y; if(a<.004) discard; vec3 c=vi.w>3.5?mix(vec3(1.6,.22,.03),vec3(9.,4.6,1.2),smoothstep(.25,.9,a)):vec3(.045,.036,.034)*(.5+t.r)*light*1.6; gl_FragColor=vec4(fogged(c,wp,cameraPosition),min(1.,a*1.4)); return; }
           if(vi.w>1.5){ float r=length(q)*2.; if(r>1.) discard; gl_FragColor=vec4(fogged(vec3(.03,.75,.66)*(1.6-1.2*r)*(1.+.6*uNight*-1.),wp,cameraPosition),vi.y*(1.-r*r)); return; }
           if(vi.w>.5){ float r=length(q)*2.; if(r>1.) discard; gl_FragColor=vec4(fogged(vec3(.55,.33,.17)*light*(1.2-q.y),wp,cameraPosition),vi.y*(1.-r*r)); return; }
           vec3 t=texture2D(tPuff,u+.5).rgb; float a=t.b*vi.y; if(a<.004) discard; vec2 n2=(t.rg*2.-1.)*R; vec3 n=vec3(n2.x,n2.y,.55); n=normalize(n); vec3 eye=normalize(wp-cameraPosition); float s=max(dot(eye,uSunDir),0.);
           vec3 c=vec3(.62,.41,.25)*(uAmb*1.05+uSun*(.12+.62*max(dot(n,sd)*.7+.3,0.))+uSun*pow(s,5.)*(1.-t.b)*.55*(1.-uNight)); gl_FragColor=vec4(fogged(c,wp,cameraPosition),a); }` });
     const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
   }
-  // kind: 0 puff, 1 grain, 2 spice mote
+  // kind: 0 puff, 1 grain, 2 spice mote, 3 smoke, 4 fire
   add(x, y, z, vx, vy, vz, size, life, { grav = 3, grow = 1, op = 0.5, kind = 0, drag = 0.8 } = {}) { const i = this.i = (this.i + 1) % this.n; this.p.setXYZ(i, x, y, z); this.v[i * 3] = vx; this.v[i * 3 + 1] = vy; this.v[i * 3 + 2] = vz; this.life[i] = this.max[i] = life; this.grav[i] = grav; this.grow[i] = grow; this.base[i] = size; this.op[i] = op; this.kind[i] = kind; this.drag[i] = drag; this.a.array[i * 4 + 2] = Math.random() * 6.28; this.spin[i] = rnd() * 0.5; }
   burst(W, x, z, k) {
     const y = W.height(x, z), n = this.low ? 0.5 : 1;

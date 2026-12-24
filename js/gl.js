@@ -40,7 +40,8 @@ export function wire(mat, o = {}) {
         #endif
         vWp=(modelMatrix*q).xyz; }`);
     let lights = THREE.ShaderChunk.lights_fragment_begin;
-    if (o.land) lights = lights.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=texture2D(uShade,(vWp.xz+uHalf)/(2.*uHalf)).r;');
+    if (o.sun) lights = lights.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=${o.sun};`);
+  else if (o.land) lights = lights.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=texture2D(uShade,(vWp.xz+uHalf)/(2.*uHalf)).r;');
     s.fragmentShader = `varying vec3 vWp;\n${AIR}${NOISE}${TRI}\n${o.fpars || ''}\n` + s.fragmentShader
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 wn=inverseTransformDirection(normal,viewMatrix), glow=vec3(0.); float cav=1.;
@@ -50,7 +51,7 @@ export function wire(mat, o = {}) {
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=cav; reflectedLight.indirectSpecular*=cav;')
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb=fogged(gl_FragColor.rgb,vWp,cameraPosition);');
   };
-  mat.customProgramCacheKey = () => JSON.stringify([o.vpars, o.normal, o.vertex, o.fpars, o.surf, !!o.land]);
+  mat.customProgramCacheKey = () => JSON.stringify([o.vpars, o.normal, o.vertex, o.fpars, o.surf, !!o.land, o.sun]);
   return mat;
 }
 export const std = (color, rough = 0.85, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });

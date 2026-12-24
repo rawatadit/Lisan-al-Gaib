@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { N, CELL, HALF } from './world.js';
 import { U, V, C, clamp, lerp, smooth, wire, std, noise3, surface, weld } from './gl.js';
 export const MOUNDS = 22, CRATERS = 4;
-const LIFT = `
+export const LIFT = `
   uniform float uTime; uniform vec3 uMound[${MOUNDS}]; uniform vec4 uStrike; uniform vec3 uCrater[${CRATERS}]; uniform vec3 uPatch;
   float hh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
@@ -12,7 +12,7 @@ const LIFT = `
     float r=distance(p,uStrike.xy),q=uStrike.w*smoothstep(uStrike.z*1.6,uStrike.z*.3,r); h+=uStrike.w*exp(-r*r/60.)*2.6+q*(nn(p*.9)*1.1-.4+sin(r*1.7-uTime*26.)*.13); churn=max(churn,q);
     for(int i=0;i<${CRATERS};i++){ float c=distance(p,uCrater[i].xy)+(nn(p*.55)-.5)*2.6,k=uCrater[i].z; if(c<16.){ float a=(c-7.)/2.2; h+=k*(-2.3*exp(-c*c/19.)+1.15*exp(-a*a)); churn=max(churn,k*smoothstep(11.,6.,c)); } }
     return vec2(h,churn); }`;
-const SAND = veins => `
+export const SAND = veins => `
   float rk=smoothstep(.22,.55,vRock+(texture2D(tRock,vWp.xz*.13).b-.5)*.5), eye=length(vWp-cameraPosition); vec2 p=vWp.xz; mat2 W=mat2(uWind.y,uWind.x,-uWind.x,uWind.y); vec2 q=W*p;
   vec3 r1=texture2D(tRipple,q/7.5).xyz,r2=texture2D(tRipple,q.yx*vec2(-1.,1.)/57.+.3).xyz,r3=texture2D(tRipple,q/3.1+.6).xyz,g=texture2D(tGrain,p/2.1).xyz; float mac=texture2D(tRipple,p/230.).b,mid=texture2D(tRock,p/61.).b,slip=smoothstep(.95,.86,wn.y);
   float patchy=smoothstep(.3,.62,mid+mac*.35-.1); vec2 k=(r1.xy*2.-1.)*mix(.16,.68,patchy)*(.3+.7*smoothstep(110.,22.,eye))*(1.-slip*.8)*(1.-vChurn)+(r3.xy*2.-1.)*.3*(1.-patchy)*(1.-vChurn)+(r2.xy*2.-1.)*.3; vec2 gw=k*W+(g.xy*2.-1.)*.3*smoothstep(40.,4.,eye);
@@ -25,7 +25,7 @@ const SAND = veins => `
   float gl=h2(floor(p*31.)); if(gl>.985&&eye<20.){ vec3 e=normalize(cameraPosition-vWp),n=normalize(wn+(vec3(h2(floor(p*31.)+3.),.6,h2(floor(p*31.)+9.))-vec3(.5,0.,.5))*1.4); glow+=uSun*pow(max(dot(n,normalize(e+uSunDir)),0.),90.)*.6*(1.-rk)*smoothstep(20.,8.,eye)*(1.-uNight); }
   float sr=distance(p,uStrike.xy); glow+=vec3(1.,.09,.02)*uStrike.w*smoothstep(.75,0.,abs(sr-uStrike.z+(g.z-.5)*1.3+(mid-.5)*1.2))*1.1; c*=1.-.35*uStrike.w*smoothstep(uStrike.z,uStrike.z-3.,sr);
   wn=wr; diffuseColor.rgb=c; roughnessFactor=min(roughnessFactor,.97);`;
-const FP = v => `varying float vRock,vChurn; uniform vec4 uSpice[${v}]; uniform vec4 uStrike; uniform vec3 uPatch; uniform float uBlow;`;
+export const FP = v => `varying float vRock,vChurn; uniform vec4 uSpice[${v}]; uniform vec4 uStrike; uniform vec3 uPatch; uniform float uBlow;`;
 
 export class Land {
   constructor(view, low) {
@@ -65,6 +65,7 @@ export class Land {
       vec3 c=mix(vec3(.2,.082,.047),vec3(.46,.235,.13),smoothstep(.25,.75,band)); c=mix(c,vec3(.52,.34,.22),smoothstep(.62,.74,fine)*.45); c*=.5+.75*a.w; c*=.75+.4*b.w; float stain=smoothstep(.5,.75,fbm(vec2(vWp.x+vWp.z,vWp.y*.09)*.7)); c*=1.-.4*stain*(1.-g.y);
       float sand=smoothstep(.45,.8,g.y+(.5-a.w)*.5); c=mix(c,vec3(.5,.29,.155),sand*.85); wn=normalize(mix(wn,g,sand*.6)); cav=(.3+.85*a.w)*mix(.55,1.,smoothstep(-.35,.25,vBase)); diffuseColor.rgb=c*vTone;` }); mat.vertexColors = false;
     const shape = (seed, small) => { const nu = small ? 20 : this.low ? 36 : 64, nv = small ? 14 : this.low ? 26 : 46; return weld(surface(nu, nv, (u, v) => { const a = -u * 6.28318, e = (v - 0.5) * Math.PI, s = seed * 17.3; let x = Math.cos(e) * Math.cos(a), y = Math.sin(e), z = Math.cos(e) * Math.sin(a); const n = noise3(x * 1.3 + s, y * 1.1, z * 1.3), m = noise3(x * 3 + s, y * 2.2 + s, z * 3), f = noise3(x * 8 + s, y * 7, z * 8 + s), rid = 1 - Math.abs(noise3(x * 2.6 + s, y * 0.45 + s, z * 2.6) * 2 - 1), Y = Math.sign(y) * Math.abs(y) ** 0.62; const lay = Y * 5.5 + n * 1.6 + s, st = lay - Math.floor(lay), ledge = st < 0.82 ? st / 0.82 * 0.6 : (1 - st) / 0.18 * 0.6; const r = (Math.cos(e) ** 0.35) * (0.62 + n * 0.5 + m * 0.22 + f * 0.07 - rid ** 5 * 0.24 + ledge * 0.13 - Math.max(0, Y) * 0.2); return [Math.cos(a) * r, Y * (0.86 + n * 0.28) + f * 0.03, Math.sin(a) * r]; }), nu, nv); };
+    this.rockMat = mat; this.rockShape = shape; // the flight course borrows these
     const shapes = [1, 2, 3, 4].map(s => shape(s)), small = [5, 6, 7, 8].map(s => shape(s, true)), q = new THREE.Quaternion(), M = (x, y, z, sx, sy, sz, rx, ry, rz) => new THREE.Matrix4().compose(V(x, y, z), q.setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz));
     const put = (list, shadow = true, set = shapes) => set.forEach((s, k) => { const l = list.filter((_, i) => i % 4 === k); if (!l.length) return; const m = new THREE.InstancedMesh(s, mat, l.length); l.forEach((o, i) => { m.setMatrixAt(i, o.m); m.setColorAt(i, C().setScalar(o.c || 1)); }); m.castShadow = shadow; m.receiveShadow = shadow; m.frustumCulled = false; g.add(m); });
     put(W.spires.map((s, i) => ({ m: M(s.x, W.height(s.x, s.z) + s.h * 0.34, s.z, s.r * 1.2, s.h * 0.86, s.r * 1.2, 0, s.rot, 0.04 * Math.sin(i * 5)), c: 0.85 + 0.3 * Math.abs(Math.sin(i * 2.7)) })));

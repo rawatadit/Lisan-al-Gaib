@@ -17,11 +17,10 @@ export class View {
     this.sky = new Sky(this.scene, r, low); this.sun = this.sky.sun; this.post = new Post(r, low); this.land = new Land(this, low); this.player = new Player(this.scene); this.worm = new Worm(this.scene, low); this.dust = new Dust(this.scene, low, calm); this.pegs = pegs(this.scene);
     this.shake = 0; this.camPos = V(0, 20, 30); this.look = V(0, 2, 0); this.world = null; this.fov = 60;
   }
-  setWorld(W, parts) {
+  setWorld(W) {
     if (this.group) { this.scene.remove(this.group); this.group.traverse(o => { o.geometry?.dispose(); }); }
-    this.world = W; const g = this.group = new THREE.Group(); this.scene.add(g); this.land.build(W, g); this.camp = new Camp(W, g); this.setParts(parts);
+    this.world = W; const g = this.group = new THREE.Group(); this.scene.add(g); this.land.build(W, g); this.camp = new Camp(W, g);
   }
-  setParts(goals) { for (const id in this.camp.parts) this.camp.parts[id].visible = !!goals[id]; }
   clearSteps() { this.land.clearSteps(); }
   burst(x, z, k = 1) { this.dust.burst(this.world, x, z, k); this.land.crater(x, z); }
   // Sand thrown by feet: a small kick at push-off, a low ring on landing.

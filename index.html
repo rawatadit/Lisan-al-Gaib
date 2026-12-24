@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Sandwake worm chase</title>
-<meta name="claude:search" content="Sandwake, a 3D browser survival game. On foot in a dusk desert, the player drills glowing spice while a giant sandworm hunts by vibration, then carries the haul back to camp. Third-person realistic dunes at golden hour, a minimap, seismograph and compass, upgrades, goals that rebuild a flyer, and a new desert each day. Also: worm chase, stealth, extraction run, desert planet game.">
+<meta name="claude:search" content="Sandwake, a 3D browser survival game. On foot in a dusk desert, the player drills glowing spice while a giant sandworm hunts by vibration, then carries the haul back to camp. Third-person realistic dunes at golden hour, a minimap, seismograph and compass, upgrades, an ornithopter chase past raiders into a storm, and a new desert each day. Also: worm chase, stealth, extraction run, desert planet game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="flight.css">
 <script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
 </head>
 <body class="title">
@@ -34,8 +35,10 @@
   <div id="sum"></div>
   <p id="wait">Raising the dunes…</p>
   <button id="go" type="button" hidden>Enter the desert</button>
+  <button id="flyBtn" type="button" hidden></button>
   <p id="keys"></p>
   <section><h2 id="msName"></h2><p id="msNote"></p><ul id="goals"></ul></section>
+  <section><h2 id="ms2"></h2><ul id="goals2"></ul></section>
   <section><h2>Upgrades <span id="bank"></span></h2><div id="shop"></div></section>
   <p id="daily"></p>
 </main>

@@ -16,14 +16,29 @@ export const UPGRADES = [
   { id: 'drill', name: 'Hot drill', text: 'Drill 25% faster per level' },
   { id: 'decoy', name: 'Extra knocker', text: 'One more decoy each run per level' },
 ];
-// Each goal bolts one part onto the flyer in camp. `done` reads the result of a finished run.
+// Each goal improves the ornithopter. `done` reads the result of a finished run.
 export const MILESTONES = [{
   name: 'Survive your first worm', next: 'Fly the deep desert',
   goals: [
-    { id: 'home', part: 'Engine', text: 'Bring 40 spice home', done: r => r.home && r.haul >= 40 },
-    { id: 'dodge', part: 'Front left wing', text: 'Survive a strike and get home', done: r => r.home && r.dodged > 0 },
-    { id: 'fool', part: 'Front right wing', text: 'Make the worm eat a knocker', done: r => r.fooled > 0 },
-    { id: 'greed', part: 'Rear left wing', text: 'Drill without stopping to triple speed', done: r => r.greed >= 2.99 },
-    { id: 'big', part: 'Rear right wing', text: 'Bring 150 home in one run', done: r => r.home && r.haul >= 150 },
+    { id: 'home', part: 'Faster recharge', text: 'Bring 40 spice home', done: r => r.home && r.haul >= 40 },
+    { id: 'dodge', part: 'Hull +10', text: 'Survive a strike and get home', done: r => r.home && r.dodged > 0 },
+    { id: 'fool', part: 'Hull +10', text: 'Make the worm eat a knocker', done: r => r.fooled > 0 },
+    { id: 'greed', part: 'Hull +10', text: 'Drill without stopping to triple speed', done: r => r.greed >= 2.99 },
+    { id: 'big', part: 'Hull +10', text: 'Bring 150 home in one run', done: r => r.home && r.haul >= 150 },
+  ],
+}, {
+  name: 'Outfly the raiders', next: 'Find a hideout',
+  goals: [
+    { id: 'reach', text: 'Reach the storm', done: r => r.home },
+    { id: 'feed', text: 'Feed a raider to the worm', done: r => r.worm > 0 },
+    { id: 'arches', text: 'Fly through both rock arches', done: r => r.arches >= 2 },
+    { id: 'cargo', text: 'Deliver more spice than you left with', done: r => r.home && r.cargo > r.cargo0 },
+    { id: 'clean', text: 'Arrive with 80% of your hull', done: r => r.home && r.hull >= 0.8 },
   ],
 }];
+// The ornithopter chase. Speeds in metres a second.
+export const F = {
+  speed: 50, fast: 78, turn: 0.72, climb: 0.52, agile: 3.4, ceiling: 74, boostUse: 0.3, boostGain: 0.075,
+  rollTime: 0.55, rollCooldown: 1.9, rollSpeed: 30, hull: 100, shot: 4, mine: 12, wall: 16, scrape: 7, maul: 34, spill: 0.6, bloom: 4,
+  burst: 9, spread: 2.6, hitRadius: 3.6, flight: 0.22, wake: 0.34, leap: 66, contract: 60,
+};

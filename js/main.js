@@ -5,10 +5,12 @@ import { Run } from './sim.js';
 import { View } from './view.js';
 import * as audio from './audio.js';
 import * as hud from './hud.js';
+import { FlightMode } from './flightmode.js';
 
 const $ = id => document.getElementById(id), body = document.body, canvas = $('world');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const ms = MILESTONES[0];
+const ms = MILESTONES[0], fly = MILESTONES[1];
+let flight, cargo = 0; // cargo: the haul waiting to be flown out
 let view, world, run, playing = false, paused = false, ended = 0, dusk = false, hintT = 0, touch = matchMedia('(pointer:coarse)').matches, attractT = 4;
 const ctl = { yaw: Math.PI, pitch: 0.34, title: true }, key = {}, once = {}; let lookIdle = 9;
 const stick = { x: 0, y: 0, id: null };
@@ -25,8 +27,10 @@ function camp(res, fresh = []) {
   const next = UPGRADES.map(u => ({ u, c: COSTS[save.up[u.id] || 0] })).filter(o => o.c).sort((a, b) => a.c - b.c)[0];
   $('sum').innerHTML = !res ? '' : `<div><b>+${res.kept}</b>spice banked</div><div><b>${res.dodged}</b>strikes survived</div><div><b>×${res.greed.toFixed(1)}</b>best greed</div>` + (next ? `<div class="next">${save.bank >= next.c ? `You can afford ${next.u.name.toLowerCase()} now` : `${next.c - save.bank} more spice for ${next.u.name.toLowerCase()}`}<i><u style="width:${Math.min(100, 100 * save.bank / next.c)}%"></u></i></div>` : '');
   $('go').textContent = res ? 'Go again' : 'Enter the desert'; $('keys').innerHTML = touch ? TKEYS : KEYS;
-  $('msName').textContent = ms.name; $('msNote').textContent = open ? `Each goal bolts a part onto your flyer. ${open} to go.` : `The flyer is whole. Next milestone, still being built: ${ms.next.toLowerCase()}.`;
+  $('msName').textContent = ms.name; $('msNote').textContent = open ? `Each goal toughens your ornithopter. ${open} to go.` : 'Your ornithopter is as tough as it gets.';
   $('goals').innerHTML = goals.map(g => `<li class="${save.goals[g.id] ? 'done' : ''} ${fresh.includes(g.id) ? 'new' : ''}"><span>${g.text}</span><small>${g.part}</small></li>`).join('');
+  cargo = res?.home ? res.haul : 0; const F2 = save.fly?.goals || {}; $('flyBtn').className = cargo ? 'hot' : ''; $('flyBtn').innerHTML = cargo ? `Fly it out<small>Sell ${cargo} spice beyond the storm for as much again</small>` : 'Fly a contract<small>Carry 60 spice through the storm. Raiders are out</small>';
+  $('ms2').textContent = fly.name; $('goals2').innerHTML = fly.goals.map(g => `<li class="${F2[g.id] ? 'done' : ''}"><span>${g.text}</span></li>`).join('');
   shop(); const d = today(); $('daily').textContent = `Today’s desert is the same all day, so learn it. Best haul today: ${save.daily[d] || 0}. Best ever: ${save.best}.`;
   $('camp').scrollTop = 0;
 }
@@ -37,10 +41,10 @@ function shop() {
 $('shop').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const id = b.id.slice(4), l = save.up[id] || 0; save.bank -= COSTS[l]; save.up[id] = l + 1; store(); audio.start(); audio.sfx.buy(); shop(); $('buy-' + id).focus(); };
 
 // ---------- run ----------
-function loadWorld() { const d = today(); world = makeWorld(d); view.setWorld(world, save.goals); }
+function loadWorld() { const d = today(); world = makeWorld(d); view.setWorld(world); }
 function idle() { world.veins.forEach(v => v.amount = v.full); run = new Run(world, {}); view.hidePlayer = true; attractT = 3; }
 function begin() {
-  if (!view || playing) return; audio.start(); if (world.name !== today()) loadWorld();
+  if (!view || playing || flight.on) return; audio.start(); if (world.name !== today()) loadWorld();
   world.veins.forEach(v => v.amount = v.full); run = new Run(world, save.up); view.hidePlayer = false; view.clearSteps(); view.snap = true;
   Object.assign(ctl, { title: false, pitch: 0.34 }); const v = world.veins[0]; ctl.yaw = Math.atan2(v.x, v.z + 1); // start facing the nearest spice
   run.p.x = Math.sin(ctl.yaw) * 11; run.p.z = Math.max(-2, Math.cos(ctl.yaw) * 11); run.p.face = ctl.yaw;
@@ -51,7 +55,7 @@ function finish(quit) {
   const res = run.result(); if (quit) { res.quit = true; res.kept = 0; res.home = false; }
   save.bank += res.kept; save.runs++; const d = today(); if (res.home) { save.best = Math.max(save.best, res.haul); save.daily = { [d]: Math.max(save.daily[d] || 0, res.haul) }; save.taught = true; }
   const fresh = quit ? [] : ms.goals.filter(g => !save.goals[g.id] && g.done(res)).map(g => g.id); fresh.forEach(id => save.goals[id] = 1); store();
-  view.setParts(save.goals); idle(); view.snap = true; camp(res, fresh); size(); $('go').focus({ preventScroll: true }); $('fade').style.opacity = 0;
+  idle(); view.snap = true; camp(res, fresh); size(); $('go').focus({ preventScroll: true }); $('fade').style.opacity = 0;
 }
 function pause(v) { if (!playing || ended) return; paused = v; $('pause').hidden = !v; $('pauseKeys').innerHTML = touch ? TKEYS : KEYS; clear(); if (v) $('resume').focus(); }
 const clear = () => { for (const k in key) key[k] = false; for (const k in once) once[k] = false; stick.x = stick.y = 0; stick.id = null; $('stick').firstElementChild.style.transform = ''; };
@@ -112,7 +116,7 @@ canvas.addEventListener('pointermove', e => {
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stick').firstElementChild.style.transform = ''; } if (e.pointerId === lookId) lookId = null; });
 const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); on(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => off?.()); b.addEventListener('contextmenu', e => e.preventDefault()); };
 hold('tDrill', () => key.use = true, () => key.use = false); hold('tLeap', () => { once.leap = true; key.leap = true; }, () => key.leap = false); hold('tKnock', () => once.knock = true);
-$('go').onclick = begin; $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => { pause(false); canvas.focus(); }; $('quit').onclick = () => { paused = false; $('pause').hidden = true; finish(true); };
+$('go').onclick = begin; $('flyBtn').onclick = () => { if (!view || playing || flight.on) return; audio.start(); if (world.name !== today()) loadWorld(); ctl.title = false; size(); body.classList.add('play'); flight.start({ cargo }); }; $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => { pause(false); canvas.focus(); }; $('quit').onclick = () => { paused = false; $('pause').hidden = true; finish(true); };
 function toggleMute() { save.mute = !save.mute; store(); audio.mute(save.mute); $('muteBtn').textContent = save.mute ? 'Sound off' : 'Sound on'; }
 $('muteBtn').onclick = () => { toggleMute(); $('muteBtn').blur(); }; audio.mute(save.mute); if (save.mute) $('muteBtn').textContent = 'Sound off';
 
@@ -129,7 +133,7 @@ function input(dt) {
 let last = 0; const none = { mx: 0, mz: 0 }; let stepD = 0;
 function size() { const w = innerWidth, h = innerHeight; view?.resize(w, h, ctl.title && w > 760 ? Math.min(400, w * 0.42) / 2 : 0, ctl.title && w <= 760 ? h * 0.27 : 0); }
 function tick(dt) {
-  if (paused) return;
+  if (paused) return; if (flight?.on) { flight.tick(dt); return; }
   if (!playing) { // The worm puts on a show behind the menu.
     run.p.x = 0; run.p.z = 6; attractT -= dt; if (attractT < 0) { attractT = 13; const z = -22 + Math.random() * 14; run.w.x = -68; run.w.z = z + 40; run.w.trail.length = 1; run.startStrike(-66, z); } run.t = Math.min(run.t, 100);
   }
@@ -147,8 +151,9 @@ function loop(t) { requestAnimationFrame(loop); const raw = t - last; last = t; 
 function boot() {
   camp();
   try { view = new View(canvas, calm); } catch { $('wait').textContent = 'This browser has 3D graphics (WebGL) turned off, so the desert can’t be drawn. Try another browser.'; return; }
-  loadWorld(); idle(); size(); addEventListener('resize', size); $('wait').hidden = true; $('go').hidden = false;
+  loadWorld(); idle(); size(); addEventListener('resize', size); $('wait').hidden = true; $('go').hidden = $('flyBtn').hidden = false;
+  flight = new FlightMode(view, { world: () => world, idle: () => { idle(); return run; }, done: () => { idle(); camp(); size(); $('flyBtn').focus({ preventScroll: true }); } });
   if (!window.__manual) requestAnimationFrame(t => { last = t; loop(t); });
-  window.sandwake = { get run() { return run; }, view, ctl, tick, begin, key, once, T }; // handy in the console
+  window.sandwake = { flight, get run() { return run; }, view, ctl, tick, begin, key, once, T }; // handy in the console
 }
 setTimeout(boot, 30);
