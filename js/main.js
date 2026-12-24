@@ -13,8 +13,8 @@ let view, world, run, playing = false, paused = false, ended = 0, dusk = false, 
 const ctl = { yaw: Math.PI, pitch: 0.34, title: true }, key = {}, once = {}; let lookIdle = 9;
 const stick = { x: 0, y: 0, id: null };
 
-const KEYS = '<kbd>W A S D</kbd> run &ensp;<kbd>Shift</kbd> soft-step &ensp;<kbd>E</kbd> drill, bank<br><kbd>Space</kbd> leap &ensp;<kbd>Q</kbd> knocker decoy &ensp;Drag to look';
-const TKEYS = 'Left stick: push gently to soft-step, fully to run. Drag the right side to look.';
+const KEYS = '<kbd>W A S D</kbd> run &ensp;<kbd>Shift</kbd> soft-step &ensp;<kbd>E</kbd> drill, bank<br><kbd>Space</kbd> leap, hold to go further<br><kbd>Q</kbd> knocker decoy &ensp;Drag to look';
+const TKEYS = 'Left stick: push gently to soft-step, fully to run. Drag the right side to look. Hold Leap to go further.';
 
 // ---------- camp screen ----------
 function camp(res, fresh = []) {
@@ -65,8 +65,9 @@ function events() {
     const w = run.w, d = Math.hypot(w.x - run.p.x, w.z - run.p.z);
     if (e.type === 'breach') { view.burst(w.sx, w.sz, 1); view.shake = Math.max(view.shake, 1.25 * Math.max(0, 1 - d / 140)); }
     if (e.type === 'crash') { view.burst(e.x, e.z, 0.8); view.shake = Math.max(view.shake, 1.1 * Math.max(0, 1 - d / 120)); }
+    if (e.type === 'leap' || e.type === 'land') view.thud(run.p.x, run.p.z, run.p.face, e.impact || 0.7, e.type === 'land');
     if (!playing) continue;
-    if (e.type !== 'breach' || d < 150) audio.sfx[e.type]?.();
+    if (e.type !== 'breach' || d < 150) audio.sfx[e.type]?.(e);
     if (e.type === 'strike' && d > 45) continue;
     if (SAY[e.type]) hud.toast(...SAY[e.type]);
     if (e.type === 'dodged') hud.toast(e.bonus ? `Close call. +${e.bonus} spice` : 'Close call', 'good');
@@ -79,7 +80,7 @@ function prompt() {
   const p = run.p, w = run.w, E = touch ? 'Hold Drill' : 'Hold <kbd>E</kbd>'; let s = '';
   if (run.state !== 'play') s = '';
   else if (w.state === 'breach' && Math.hypot(w.x - p.x, w.z - p.z) < 60) s = '';
-  else if (w.state === 'strike' && Math.hypot(w.sx - p.x, w.sz - p.z) < 16) s = touch ? 'Tap Leap' : 'Leap with <kbd>Space</kbd>';
+  else if (w.state === 'strike' && Math.hypot(w.sx - p.x, w.sz - p.z) < 16) s = p.leapCd > 0 ? '' : touch ? 'Tap Leap' : 'Leap with <kbd>Space</kbd>. Hold it to go further';
   else if (run.atHome && p.haul > 0) s = `${E} to bank ${Math.floor(p.haul)} spice and end the run`;
   else if (p.vein && !p.drilling && p.haul < run.cap) s = `${E} to drill. Longer holds drill faster`;
   else if (!save.taught) {
@@ -94,9 +95,9 @@ function prompt() {
 const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'soft', ShiftRight: 'soft', KeyE: 'use' };
 addEventListener('keydown', e => {
   if (!playing) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) pause(!paused); e.preventDefault(); return; } if (paused) return;
-  const m = MAP[e.code]; if (m) { key[m] = true; e.preventDefault(); } if (e.code === 'Space') { if (!e.repeat) once.leap = true; e.preventDefault(); } if (e.code === 'KeyQ' && !e.repeat) once.knock = true; if (e.code === 'KeyM' && !e.repeat) toggleMute();
+  const m = MAP[e.code]; if (m) { key[m] = true; e.preventDefault(); } if (e.code === 'Space') { if (!e.repeat) once.leap = true; key.leap = true; e.preventDefault(); } if (e.code === 'KeyQ' && !e.repeat) once.knock = true; if (e.code === 'KeyM' && !e.repeat) toggleMute();
 });
-addEventListener('keyup', e => { const m = MAP[e.code]; if (m) key[m] = false; });
+addEventListener('keyup', e => { const m = MAP[e.code]; if (m) key[m] = false; if (e.code === 'Space') key.leap = false; });
 addEventListener('blur', () => pause(true)); document.addEventListener('visibilitychange', () => document.hidden && pause(true));
 let lookId = null, lx = 0, ly = 0;
 canvas.addEventListener('pointerdown', e => {
@@ -110,7 +111,7 @@ canvas.addEventListener('pointermove', e => {
 });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stick').firstElementChild.style.transform = ''; } if (e.pointerId === lookId) lookId = null; });
 const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); on(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => off?.()); b.addEventListener('contextmenu', e => e.preventDefault()); };
-hold('tDrill', () => key.use = true, () => key.use = false); hold('tLeap', () => once.leap = true); hold('tKnock', () => once.knock = true);
+hold('tDrill', () => key.use = true, () => key.use = false); hold('tLeap', () => { once.leap = true; key.leap = true; }, () => key.leap = false); hold('tKnock', () => once.knock = true);
 $('go').onclick = begin; $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => { pause(false); canvas.focus(); }; $('quit').onclick = () => { paused = false; $('pause').hidden = true; finish(true); };
 function toggleMute() { save.mute = !save.mute; store(); audio.mute(save.mute); $('muteBtn').textContent = save.mute ? 'Sound off' : 'Sound on'; }
 $('muteBtn').onclick = () => { toggleMute(); $('muteBtn').blur(); }; audio.mute(save.mute); if (save.mute) $('muteBtn').textContent = 'Sound off';
@@ -120,7 +121,7 @@ function input(dt) {
   if (tl) { ctl.yaw += tl * dt * 2.2; lookIdle = 0.6; }
   // The camera drifts in behind you once you stop steering it.
   lookIdle += dt; if (lookIdle > 1.3 && run.p.speed > 1 && run.p.leap <= 0 && fwd > -0.2) { const d = Math.atan2(Math.sin(run.p.face - ctl.yaw), Math.cos(run.p.face - ctl.yaw)); ctl.yaw += d * Math.min(1, dt * 0.9); }
-  const s = Math.sin(ctl.yaw), c = Math.cos(ctl.yaw), i = { mx: s * fwd - c * side, mz: c * fwd + s * side, soft: key.soft, drill: key.use, bank: key.use, leap: once.leap, knock: once.knock };
+  const s = Math.sin(ctl.yaw), c = Math.cos(ctl.yaw), i = { mx: s * fwd - c * side, mz: c * fwd + s * side, soft: key.soft, drill: key.use, bank: key.use, leap: once.leap, leapHold: key.leap, knock: once.knock };
   once.leap = once.knock = false; return i;
 }
 

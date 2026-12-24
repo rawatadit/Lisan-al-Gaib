@@ -24,9 +24,11 @@ export class View {
   setParts(goals) { for (const id in this.camp.parts) this.camp.parts[id].visible = !!goals[id]; }
   clearSteps() { this.land.clearSteps(); }
   burst(x, z, k = 1) { this.dust.burst(this.world, x, z, k); this.land.crater(x, z); }
+  // Sand thrown by feet: a small kick at push-off, a low ring on landing.
+  thud(x, z, face, k, land) { const y = this.world.height(x, z) + 0.1, R = Math.random, s = Math.sin(face), c = Math.cos(face); this.dip = land ? 0.42 * k : -0.08; for (let i = 0; i < (land ? 16 : 7); i++) { const a = R() * 6.28, v = (land ? 2.6 : 1.2) * k; this.dust.add(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, Math.cos(a) * v + (land ? s * 2 : -s * 2.5), 0.5 + R() * 0.7, Math.sin(a) * v + (land ? c * 2 : -c * 2.5), 0.7, 1 + R() * 0.7, { grav: 0.3, grow: 2, op: 0.26 * k, drag: 2 }); } for (let i = 0; i < (land ? 46 : 26); i++) { const a = R() * 6.28, v = (1 + 3 * R()) * k; this.dust.add(x, y, z, Math.cos(a) * v + (land ? s * 2.5 : -s * 3.5), 1 + R() * 3.2 * k, Math.sin(a) * v + (land ? c * 2.5 : -c * 3.5), 0.03 + 0.05 * R(), 0.8, { grav: 11, grow: 0, op: 1, kind: 1, drag: 0.4 }); } }
   resize(w, h, shift = 0, up = 0) { this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.post.size(w * this.ratio, h * this.ratio); this.cam.aspect = w / h; if (shift || up) this.cam.setViewOffset(w, h, -shift, up, w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.size = [w, h, shift, up]; this.dust.scale.value = h * this.ratio * 0.9; }
   frame(run, dt, ctl) {
-    const p = run.p, w = run.w, W = this.world; U.uTime.value += dt; const t = U.uTime.value, gy = W.height(p.x, p.z), lift = p.rock ? 0 : this.land.lift(p.x, p.z);
+    const p = run.p, w = run.w, W = this.world; U.uTime.value += dt; const t = U.uTime.value, gy = W.height(p.x, p.z), under = p.rock ? 0 : this.land.lift(p.x, p.z), lift = this.under = p.phase === 'air' ? (this.under || 0) + (under - (this.under || 0)) * (1 - Math.exp(-dt * 4)) : under;
     this.sky.set(ctl.title ? 0.5 : run.dusk, V(p.x, gy, p.z)); this.worm.frame(run, W, this.land); this.player.frame(run, gy + lift, dt, this.hidePlayer); this.land.drawSteps(p, dt); this.dust.frame(run, W, dt, (x, z) => this.land.lift(x, z), ctl.title); this.camp.frame(t);
     this.pegs.forEach((g, i) => { const d = run.decoys[i]; g.visible = !!d; if (!d) return; const f = clamp(d.fly / 0.7), x = lerp(d.x, d.fx, f), z = lerp(d.z, d.fz, f); g.position.set(x, W.height(x, z) + Math.sin(f * Math.PI) * 5, z); g.rotation.x = f * 9; g.ham.position.y = 1 + 0.5 * clamp(d.beat / 0.55); });
 
@@ -34,8 +36,8 @@ export class View {
     const wd = Math.hypot(w.x - p.x, w.z - p.z), big = w.state === 'breach' && wd < 90;
     if (ctl.title) { const a = 1.0 + Math.sin(t * 0.07) * 0.14, x = Math.sin(a) * 24, z = Math.cos(a) * 24; this.camPos.set(x, Math.max(W.height(x, z) + 1.6, W.home.base + 6.6), z); this.look.set(1, W.home.base + 6.3, -4); }
     else {
-      const c = Math.cos(ctl.pitch), close = big && wd < 50, back = run.state === 'dead' ? 34 : close ? 29 : big ? 16 : 10, sx = Math.sin(ctl.yaw), cz = Math.cos(ctl.yaw), want = V(p.x - sx * back * c, gy + 1.9 + back * Math.sin(ctl.pitch), p.z - cz * back * c);
-      want.y = Math.max(want.y, W.height(want.x, want.z) + 1.3); const k = this.snap ? 1 : 1 - Math.exp(-dt * (big ? 5 : 9)), tgt = V(p.x + sx * 4, gy + 2.6 + p.lift * 0.3, p.z + cz * 4); this.snap = false;
+      const c = Math.cos(ctl.pitch), close = big && wd < 50, sagT = this.dip = (this.dip || 0) * Math.exp(-dt * 7), sag = this.sag = (this.sag || 0) + (sagT * 1.6 - (this.sag || 0)) * (1 - Math.exp(-dt * 16)), back = run.state === 'dead' ? 34 : close ? 29 : big ? 16 : 10, sx = Math.sin(ctl.yaw), cz = Math.cos(ctl.yaw), want = V(p.x - sx * back * c, gy + 1.9 + p.lift * 0.35 - sag * 0.7 + back * Math.sin(ctl.pitch), p.z - cz * back * c);
+      want.y = Math.max(want.y, W.height(want.x, want.z) + 1.3); const k = this.snap ? 1 : 1 - Math.exp(-dt * (big ? 5 : 9)), tgt = V(p.x + sx * 4, gy + 2.6 + p.lift * 0.6 - this.sag, p.z + cz * 4); this.snap = false;
       if (big || run.state === 'dead') tgt.lerp(V(w.x, Math.max(gy, Math.min(gy + 16, w.y + 2)), w.z), run.state === 'dead' ? 0.6 : close ? 0.4 : 0.12);
       this.camPos.lerp(want, k); this.look.lerp(tgt, 1 - Math.exp(-dt * (big ? 5 : 14)));
     }

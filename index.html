@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sandwake worm chase</title>
-<meta name="claude:search" content="Sandwake, a 3D browser survival game. On foot in a dusk desert, the player drills glowing spice while a giant sandworm hunts by vibration, then carries the haul back to camp. Third-person realistic dunes at golden hour, a seismograph and compass, upgrades, goals that rebuild a flyer, and a new desert each day. Also: worm chase, stealth, extraction run, desert planet game.">
+<meta name="claude:search" content="Sandwake, a 3D browser survival game. On foot in a dusk desert, the player drills glowing spice while a giant sandworm hunts by vibration, then carries the haul back to camp. Third-person realistic dunes at golden hour, a minimap, seismograph and compass, upgrades, goals that rebuild a flyer, and a new desert each day. Also: worm chase, stealth, extraction run, desert planet game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
@@ -17,6 +17,7 @@
 <div id="hud">
   <div id="haul"><b id="spice">0</b><span id="cap">of 120 spice</span><i><u id="bar"></u></i><em id="greed"></em></div>
   <canvas id="compass" aria-hidden="true"></canvas>
+  <div id="radar"><canvas id="map" role="img" aria-label="Minimap"></canvas><span id="far"></span></div>
   <div id="corner"><span id="sun"></span><button id="muteBtn" type="button">Sound on</button><button id="pauseBtn" type="button">Pause</button></div>
   <div id="toast" role="status"></div>
   <div id="low">

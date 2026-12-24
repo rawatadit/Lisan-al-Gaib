@@ -10,7 +10,7 @@ export class Run {
     this.world = world; this.rand = random; this.up = up; this.t = 0; this.state = 'play'; this.events = []; this.decoys = [];
     this.cap = T.packBase + 60 * (up.pack || 0);
     this.stats = { dodged: 0, fooled: 0, greed: 1, nerve: 0 };
-    this.p = { x: 0, z: 12, vx: 0, vz: 0, face: 0, noise: 0, lift: 0, leap: 0, leapCd: 0, drilling: false, greed: 1, haul: 0, vein: null, rock: true, soft: false, speed: 0, decoys: 1 + (up.decoy || 0) };
+    this.p = { x: 0, z: 12, vx: 0, vz: 0, face: 0, noise: 0, lift: 0, leap: 0, phase: '', y: 0, vy: 0, land: 0, leapCd: 0, drilling: false, greed: 1, haul: 0, vein: null, rock: true, soft: false, speed: 0, decoys: 1 + (up.decoy || 0) };
     const a = random() * 6.28;
     this.w = { x: Math.cos(a) * 215, z: Math.sin(a) * 215, y: 0, dir: a + 2, depth: 7, state: 'prowl', t: 0, alert: 0, anger: 0, quiet: 0, heard: { x: 0, z: 0 }, orbit: a, mouth: 0, near: 99, sx: 0, sz: 0, speed: 0, trail: [] };
     this.w.y = world.height(this.w.x, this.w.z) - 7;
@@ -36,21 +36,20 @@ export class Run {
     const drilling = !!(inp.drill && p.vein && p.leap <= 0 && p.haul < this.cap);
     if (inp.drill && p.vein && p.haul >= this.cap && !p.fullSaid) { p.fullSaid = true; this.emit('full'); }
     if (inp.leap && p.leapCd <= 0 && p.leap <= 0) {
-      p.leap = T.leapTime; p.leapCd = T.leapCooldown;
+      p.leap = 1; p.phase = 'crouch'; p.crouch = T.leapCrouch; p.leapCd = T.leapCooldown;
       const a = m > 0.1 ? Math.atan2(inp.mx, inp.mz) : p.face; p.face = a;
-      p.vx = Math.sin(a) * T.leapSpeed; p.vz = Math.cos(a) * T.leapSpeed; this.emit('leap');
+      p.aim = a;
     }
     p.soft = inp.soft || (m > 0.05 && m < 0.55);
     if (p.leap > 0) {
-      p.leap -= dt; p.lift = Math.sin(Math.PI * clamp(1 - p.leap / T.leapTime)) * 1.7;
-      if (p.leap <= 0) { p.lift = 0; this.emit('land'); }
+      this.stepLeap(dt, inp, m);
     } else {
-      const top = (p.soft ? T.softSpeed : T.runSpeed) * (1 - T.loadSlow * p.haul / this.cap) * (drilling ? 0 : 1);
-      const k = 1 - Math.exp(-dt * 11), s = m > 0.05 ? 1 / Math.max(m, 0.001) : 0;
+      const top = (p.soft ? T.softSpeed : T.runSpeed) * (1 - T.loadSlow * p.haul / this.cap) * (drilling ? 0 : 1) * (1 - 0.65 * p.land / T.landTime);
+      const k = 1 - Math.exp(-dt * (p.land > 0 ? 6 : 11)), s = m > 0.05 ? 1 / Math.max(m, 0.001) : 0;
       p.vx += (inp.mx * s * top - p.vx) * k; p.vz += (inp.mz * s * top - p.vz) * k;
       if (m > 0.05 && !drilling) p.face = turn(p.face, Math.atan2(inp.mx, inp.mz), dt * 12);
     }
-    p.x += p.vx * dt; p.z += p.vz * dt; p.speed = Math.hypot(p.vx, p.vz);
+    p.land = Math.max(0, p.land - dt); p.x += p.vx * dt; p.z += p.vz * dt; p.speed = Math.hypot(p.vx, p.vz);
     for (const s of W.spires) { const d = dist(s, p), r = s.r * 0.95 + 0.5; if (d < r && d > 0) { p.x = s.x + (p.x - s.x) / d * r; p.z = s.z + (p.z - s.z) / d * r; } }
     const edge = Math.hypot(p.x, p.z); if (edge > T.worldRadius) { p.x *= T.worldRadius / edge; p.z *= T.worldRadius / edge; if (!this.edgeSaid) { this.edgeSaid = true; this.emit('edge'); } }
 
@@ -63,7 +62,7 @@ export class Run {
     p.drilling = drilling;
 
     let n = 0;
-    if (!p.rock) n = drilling ? T.drillNoise : p.leap > 0 ? T.leapNoise : p.speed > 4 ? T.runNoise * (1 - 0.18 * (this.up.soles || 0)) : p.speed > 0.4 ? T.softNoise : 0;
+    if (!p.rock) n = drilling ? T.drillNoise : p.phase === 'air' ? 0 : p.leap > 0 || p.land > 0 ? T.leapNoise : p.speed > 4 ? T.runNoise * (1 - 0.18 * (this.up.soles || 0)) : p.speed > 0.4 ? T.softNoise : 0;
     p.noise += (n - p.noise) * (1 - Math.exp(-dt * 9));
 
     if (inp.knock && p.decoys > 0) {
@@ -71,6 +70,19 @@ export class Run {
       this.decoys.push({ x, z, fx: p.x, fz: p.z, fly: 0.7, left: T.decoyTime, beat: 0 }); this.emit('throw');
     }
     if (inp.bank && this.atHome && p.haul > 0) { this.state = 'home'; this.emit('home'); }
+  }
+
+  // Crouch, push off, fly under gravity, land. Height is absolute, so leaping off a dune carries further.
+  stepLeap(dt, inp, m) {
+    const p = this.p, W = this.world, g = W.height(p.x, p.z);
+    if (p.phase === 'crouch') {
+      const k = Math.exp(-dt * 7); p.vx *= k; p.vz *= k; if ((p.crouch -= dt) > 0) return;
+      const s = Math.sin(p.aim), c = Math.cos(p.aim), slope = (W.height(p.x + s, p.z + c) - g);
+      p.phase = 'air'; p.vx = s * T.leapSpeed; p.vz = c * T.leapSpeed; p.vy = T.leapUp + clamp(slope, 0, 0.6) * T.leapSpeed * 0.8; p.y = g; p.lift = 0; this.emit('leap'); return;
+    }
+    if (m > 0.1) { p.vx += inp.mx / m * T.leapSteer * dt; p.vz += inp.mz / m * T.leapSteer * dt; const v = Math.hypot(p.vx, p.vz); if (v > T.leapSpeed) { p.vx *= T.leapSpeed / v; p.vz *= T.leapSpeed / v; } }
+    p.vy -= (inp.leapHold && p.vy > 0 ? T.leapHoldGravity : T.gravity) * dt; p.y += p.vy * dt; p.lift = p.y - g;
+    if (p.lift <= 0 && p.vy < 0) { p.lift = 0; p.leap = 0; p.phase = ''; p.land = T.landTime; p.vx *= 0.7; p.vz *= 0.7; this.emit('land', { impact: clamp(-p.vy / 14, 0.4, 1.3) }); } else p.lift = Math.max(0, p.lift);
   }
 
   stepDecoys(dt) {
