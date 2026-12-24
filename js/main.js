@@ -63,8 +63,8 @@ const SAY = {
 function events() {
   for (const e of run.events) {
     const w = run.w, d = Math.hypot(w.x - run.p.x, w.z - run.p.z);
-    if (e.type === 'breach') { view.burst(w.sx, w.sz, 190, 13, 3.4); view.shake = Math.max(view.shake, 1.25 * Math.max(0, 1 - d / 140)); }
-    if (e.type === 'crash') { view.burst(e.x, e.z, 170, 12, 3.8); view.shake = Math.max(view.shake, 1.1 * Math.max(0, 1 - d / 120)); }
+    if (e.type === 'breach') { view.burst(w.sx, w.sz, 1); view.shake = Math.max(view.shake, 1.25 * Math.max(0, 1 - d / 140)); }
+    if (e.type === 'crash') { view.burst(e.x, e.z, 0.8); view.shake = Math.max(view.shake, 1.1 * Math.max(0, 1 - d / 120)); }
     if (!playing) continue;
     if (e.type !== 'breach' || d < 150) audio.sfx[e.type]?.();
     if (e.type === 'strike' && d > 45) continue;

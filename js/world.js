@@ -1,5 +1,5 @@
 // The desert: a seeded layout (rocks, spice veins) and a height grid. No rendering here.
-export const N = 281, CELL = 2.5, HALF = (N - 1) * CELL / 2;
+export const N = 561, CELL = 1.25, HALF = (N - 1) * CELL / 2;
 export function rng(seed) {
   let a = seed >>> 0;
   return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -63,17 +63,18 @@ export function makeWorld(name) {
   };
   const raw = (x, z) => {
     const [m, k] = rockAt(x, z), h = dunes(x, z);
-    return m ? mix(h, k.base + k.top + noise(x / 4, z / 4) * (k.home ? 0.3 : 0.9), m) : h;
+    return m ? mix(h, k.base + k.top + noise(x / 4, z / 4) * (k.home ? 0.3 : 0.9) + (1 - Math.abs(noise(x / 2.1, z / 2.1) * 2 - 1)) * (k.home ? 0.12 : 0.45), m) : h;
   };
   const H = new Float32Array(N * N), M = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = i * CELL - HALF, z = j * CELL - HALF; H[j * N + i] = raw(x, z); M[j * N + i] = rockAt(x, z)[0];
   }
+  // Smooth (Catmull-Rom) lookup. land.js does the same sum on the GPU, so feet meet the drawn sand.
+  const cr = t => [((2 - t) * t - 1) * t / 2, ((3 * t - 5) * t * t + 2) / 2, ((4 - 3 * t) * t + 1) * t / 2, (t - 1) * t * t / 2];
   const sample = A => (x, z) => {
-    const u = Math.min(N - 1.001, Math.max(0, (x + HALF) / CELL)), v = Math.min(N - 1.001, Math.max(0, (z + HALF) / CELL));
-    const i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * N + i, a = A[k], d = A[k + 1], b = A[k + N], c = A[k + N + 1];
-    return f + g < 1 ? a + f * (d - a) + g * (b - a) : c + (1 - f) * (b - c) + (1 - g) * (d - c);
+    const u = Math.min(N - 2.001, Math.max(1, (x + HALF) / CELL)), v = Math.min(N - 2.001, Math.max(1, (z + HALF) / CELL)), i = u | 0, j = v | 0, a = cr(u - i), b = cr(v - j);
+    let h = 0; for (let q = 0; q < 4; q++) { const k = (j + q - 1) * N + i - 1; h += b[q] * (a[0] * A[k] + a[1] * A[k + 1] + a[2] * A[k + 2] + a[3] * A[k + 3]); } return h;
   };
   const mask = sample(M);
-  return { name, home, rocks, veins, spires, H, M, dunes, height: sample(H), onRock: (x, z) => mask(x, z) > 0.45, rng: R };
+  return { name, home, wind, noise, rocks, veins, spires, H, M, dunes, height: sample(H), onRock: (x, z) => mask(x, z) > 0.45, rng: R };
 }
