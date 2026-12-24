@@ -3,12 +3,13 @@ export const T = {
   runSpeed: 8.4, softSpeed: 3.1, leapSpeed: 10.4, leapCooldown: 2.2,
   leapCrouch: 0.09, leapUp: 8.8, gravity: 24, leapHoldGravity: 17, leapSteer: 9, landTime: 0.36,
   runNoise: 0.42, softNoise: 0.04, leapNoise: 0.5, drillNoise: 1, decoyNoise: 0.95,
-  hearRange: 90, hearFloor: 0.09, alertGain: 0.26, alertDecay: 0.035, huntAt: 0.35,
+  hearRange: 90, hearFloor: 0.09, alertGain: 0.32, alertDecay: 0.035, huntAt: 0.35,
   drillRate: 3.1, greedMax: 3, greedTime: 12, packBase: 120, loadSlow: 0.14,
-  wormProwl: 8, wormHunt: 11.2, wormAnger: 5, windup: 1.4, lock: 0.55,
-  breachTime: 2.3, biteRadius: 7.6, closeCall: 14, nerveBonus: 12,
+  wormProwl: 6, wormHunt: 8.9, wormAnger: 3.6, windup: 1.4, lock: 0.55,
+  breachTime: 4.5, biteRadius: 9.5, closeCall: 16, nerveBonus: 12,
   duskAt: 210, keepOnDeath: 0.25, worldRadius: 285, decoyTime: 14,
 };
+export const WORM = 'new'; // 'old' brings back the worm made in code
 export const COSTS = [60, 160, 360];
 export const UPGRADES = [
   { id: 'soles', name: 'Felt soles', text: 'Running is 18% quieter per level' },

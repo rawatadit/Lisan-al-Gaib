@@ -3,6 +3,9 @@ import { F } from './config.js';
 import { ZONES as Z } from './course.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 
+// Seconds the worm hangs in the air, and how long its jaws take to reach flying height.
+const LEAP = 4, RISE = 0.58;
+
 export class Flight {
   constructor(course, { cargo = 60, hull = 0, tuned = false, knocks = 2, z = 0, random = Math.random } = {}) {
     this.c = course; this.rand = random; this.t = 0; this.state = 'fly'; this.events = []; this.raiders = []; this.rounds = []; this.mines = []; this.missiles = []; this.flares = []; this.lock = { r: null, t: 0 }; this.nextMissile = 7; this.short = 0; this.knockers = []; this.tuned = tuned;
@@ -149,19 +152,19 @@ export class Flight {
   resetWorm(x, z, dir) { const w = this.w; w.x = x; w.z = z; w.dir = dir; w.y = this.c.height(x, z) - 40; w.trail = []; for (let i = 0; i < 95; i++) w.trail.push({ x: x - Math.sin(dir) * i, y: w.y, z: z - Math.cos(dir) * i, dir }); }
   drop() { // a knocker calls the worm up just as the nearest raider passes over it
     const p = this.p; p.knocks--; let x = p.x, z = p.z + 8; const r = this.alive.filter(r => r.state === 'follow').sort((a, b) => b.z - a.z)[0]; const eta = r ? (z - r.z) / Math.max(20, r.vz) : 1.9;
-    this.knockers.push({ x, z, y: p.y - 2, t: 0 }); this.emit('drop'); for (let i = 0; i < 8 && this.c.onRock(x, z); i++) z -= 6; if (this.c.onRock(x, z)) { this.emit('onrock'); return; } this.prey = r; this.strike(x, z, clamp(eta - 0.42, 0.7, 2.4), 'knock');
+    this.knockers.push({ x, z, y: p.y - 2, t: 0 }); this.emit('drop'); for (let i = 0; i < 8 && this.c.onRock(x, z); i++) z -= 6; if (this.c.onRock(x, z)) { this.emit('onrock'); return; } this.prey = r; this.strike(x, z, clamp(eta - RISE, 0.7, 2.4), 'knock');
   }
   strike(x, z, wind, why) { const w = this.w, g = this.c.height(x, z), dir = why === 'knock' ? Math.PI : (this.rand() < 0.5 ? 1 : -1) * 1.3; this.resetWorm(x - Math.sin(dir) * 12, z - Math.cos(dir) * 12, dir); w.y = g - 45; Object.assign(w, { sx: x, sz: z, wind, state: 'strike', t: 0, why, ground: g, landed: false }); for (const q of w.trail) q.y = w.y; this.emit('strike', { x, z, why }); }
   stepWorm(dt) {
     const w = this.w, p = this.p; w.t += dt; for (const k of this.knockers) { k.t += dt; k.y = Math.max(this.c.height(k.x, k.z) + 0.5, k.y - 60 * dt); } this.knockers = this.knockers.filter(k => k.t < 2.6);
     if (w.state === 'prowl') { // flying low over deep sand wakes it
       const deep = this.zone === 'flats' && this.phase === 'chase' && this.state === 'fly', near = deep && p.alt < 24 && !this.c.onRock(p.x, p.z); w.alert = clamp(w.alert + dt * (near ? F.wake * (1.4 - p.alt / 30) : -0.25));
-      if (w.alert >= 1) { const s = 1.75; w.alert = 0; this.strike(p.x + p.vx * s, p.z + p.vz * s, 1.25, 'hunt'); }
+      if (w.alert >= 1) { const s = 1.35 + RISE; w.alert = 0; this.strike(p.x + p.vx * s, p.z + p.vz * s, 1.25, 'hunt'); }
     } else if (w.state === 'strike') { let k = clamp(w.t / w.wind); const q = w.why === 'knock' && this.prey;
       if (q && q.state === 'follow') { // it listens for the raider that trails you and rises under it
-        const eta = (w.sz - q.z) / Math.max(20, q.vz); k = clamp(1 - (eta - 0.42) / 1.6, 0, w.t > 3 ? 1 : eta < 0.42 ? 1 : 0.98); w.sx += clamp(q.x + q.vx * 0.42 - w.sx, -16 * dt, 16 * dt); w.ground = this.c.height(w.sx, w.sz); } w.x = w.sx - Math.sin(w.dir) * 12 * (1 - k); w.z = w.sz - Math.cos(w.dir) * 12 * (1 - k); w.y = w.ground - 45 + 23 * k; if (k >= 1) { w.state = 'breach'; w.t = 0; w.near = 99; this.emit('breach', { x: w.sx, z: w.sz }); } }
+        const eta = (w.sz - q.z) / Math.max(20, q.vz); k = clamp(1 - (eta - RISE) / 1.6, 0, w.t > 3 ? 1 : eta < RISE ? 1 : 0.98); w.sx += clamp(q.x + q.vx * RISE - w.sx, -16 * dt, 16 * dt); w.ground = this.c.height(w.sx, w.sz); } w.x = w.sx - Math.sin(w.dir) * 12 * (1 - k); w.z = w.sz - Math.cos(w.dir) * 12 * (1 - k); w.y = w.ground - 45 + 23 * k; if (k >= 1) { w.state = 'breach'; w.t = 0; w.near = 99; this.emit('breach', { x: w.sx, z: w.sz }); } }
     else if (w.state === 'breach') {
-      const T = 2.9, k = clamp(w.t / T), f = 58 * k ** 1.4; w.x = w.sx + Math.sin(w.dir) * f; w.z = w.sz + Math.cos(w.dir) * f; w.y = w.ground - 22 + 4 * F.leap * k * (1 - k); w.mouth = k < 0.5 ? clamp(k * 9) : clamp((0.95 - k) * 3, 0.15, 1);
+      const k = clamp(w.t / LEAP), f = 58 * k ** 1.4; w.x = w.sx + Math.sin(w.dir) * f; w.z = w.sz + Math.cos(w.dir) * f; w.y = w.ground - 22 + 4 * F.leap * k * (1 - k); w.mouth = k < 0.5 ? clamp(k * 9) : clamp((0.95 - k) * 3, 0.15, 1);
       const bite = (o, R) => { if (o.y < w.ground - 3) return false; for (let i = 0; i < 26; i += 5) { const q = i ? w.trail[i] : w; if (q && Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z) < (i ? R - 3 : R)) return true; } return false; };
       if (k < 0.8) { for (const r of this.alive) if (bite(r, w.why === 'knock' && r === this.prey ? 20 : 13)) this.kill(r, 'worm'); if (this.state === 'fly') { const d = Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z); w.near = Math.min(w.near, d); if (w.why !== 'show' && p.safe <= 0 && bite(p, 8.5)) { p.vy = 20; p.pitch = 0.4; this.hurt(F.maul, 'worm'); } } }
       if (!w.landed && k > 0.85) { w.landed = true; this.emit('thud', { x: w.x, z: w.z }); }

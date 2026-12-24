@@ -23,7 +23,7 @@ export function hiss(f, f2, len, vol) { if (!ac) return; const t = ac.currentTim
 const chime = (...n) => n.forEach((f, i) => tone(f, f, 0.5, 0.13, 'triangle', i * 0.09));
 export const sfx = {
   step: () => hiss(900, 200, 0.09, 0.07), hunt: () => { tone(70, 38, 1.6, 0.5); tone(105, 55, 1.4, 0.2, 'triangle'); }, strike: () => { tone(48, 90, 1.3, 0.6, 'triangle'); },
-  breach: () => { tone(150, 34, 2.1, 0.4, 'sawtooth'); tone(95, 42, 2.3, 0.4, 'square'); hiss(2600, 160, 2, 0.9); }, crash: () => { tone(62, 24, 1.1, 0.9); hiss(1300, 90, 1.5, 0.9); },
+  breach: () => { tone(120, 27, 3.8, 0.4, 'sawtooth'); tone(76, 34, 4.1, 0.4, 'square'); hiss(2200, 130, 3.6, 0.9); }, crash: () => { tone(62, 24, 1.1, 0.9); hiss(1300, 90, 1.5, 0.9); },
   leap: () => { hiss(700, 220, 0.16, 0.22); hiss(2100, 420, 0.6, 0.11); }, land: (e = {}) => { const k = e.impact || 0.6; tone(95, 42, 0.2, 0.34 * k); hiss(1100, 160, 0.38, 0.3 * k); }, knock: () => { tone(170, 62, 0.16, 0.45); }, throw: () => hiss(3000, 700, 0.4, 0.15),
   dodged: () => chime(392, 587, 784), dry: () => chime(523, 415), full: () => chime(523, 659, 784), home: () => chime(392, 523, 659, 784, 1046), eaten: () => { tone(120, 28, 1.6, 0.6, 'sawtooth'); }, buy: () => chime(659, 988), fooled: () => chime(330, 494, 659, 880), edge: () => chime(220, 196), dusk: () => chime(330, 262, 196),
 };

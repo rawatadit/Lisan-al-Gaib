@@ -122,12 +122,12 @@ export class Run {
       else if (d < 17) this.startStrike();
       else if (w.quiet > 10 && w.alert < 0.1) this.set('prowl');
     } else if (w.state === 'circle') {
-      const r = w.rock, a = Math.atan2(w.z - r.z, w.x - r.x) + 0.5; sp = 11; depth = 2.2;
+      const r = w.rock, a = Math.atan2(w.z - r.z, w.x - r.x) + 0.5; sp = 8.5; depth = 2.2;
       tx = r.x + Math.cos(a) * (r.r + 15); tz = r.z + Math.sin(a) * (r.r + 15);
       if (w.quiet < 0.1 && !blocked()) this.set('hunt');
       else if (w.quiet > 5) { w.alert = 0; this.set('leave'); }
     } else if (w.state === 'leave') {
-      sp = 13; depth = 5; if (w.t > 4.5) this.set(w.alert > T.huntAt ? 'hunt' : 'prowl');
+      sp = 9; depth = 5; if (w.t > 4.5) this.set(w.alert > T.huntAt ? 'hunt' : 'prowl');
     }
 
     if (w.state === 'strike') this.windup(dt);
@@ -167,7 +167,7 @@ export class Run {
   breach() {
     const w = this.w, W = this.world, p = this.p, k = clamp(w.t / T.breachTime), f = 42 * k ** 1.5;
     w.x = w.sx + Math.sin(w.dir) * f; w.z = w.sz + Math.cos(w.dir) * f; w.y = w.ground - 20 + 4 * 45 * k * (1 - k);
-    w.mouth = k < 0.5 ? clamp(k * 9) : clamp((0.95 - k) * 3, 0.15, 1);
+    w.mouth = k < 0.5 ? clamp(k * 7) : clamp((0.95 - k) * 3, 0.15, 1);
     const over = w.y - W.height(w.x, w.z);
     if (over > -5 && over < 6) {
       const d = dist(w, p); if (this.state === 'play') w.near = Math.min(w.near, d);
@@ -176,7 +176,7 @@ export class Run {
     }
     if (!w.landed && k > 0.8) { w.landed = true; this.emit('crash', { x: w.sx + Math.sin(w.dir) * 36, z: w.sz + Math.cos(w.dir) * 36 }); }
     if (k >= 1) {
-      w.landed = false; w.alert = 0.12; w.anger = Math.min(1, w.anger + 0.14); w.speed = 13; w.depth = 18;
+      w.landed = false; w.alert = 0.12; w.anger = Math.min(1, w.anger + 0.14); w.speed = 9; w.depth = 18;
       if (this.state === 'play' && w.near < T.closeCall) {
         this.stats.dodged++; const b = Math.min(T.nerveBonus, this.cap - this.p.haul); this.p.haul += b; this.stats.nerve += b; this.emit('dodged', { bonus: Math.round(b) });
       }
