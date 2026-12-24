@@ -22,3 +22,4 @@
 @media(prefers-reduced-motion:reduce){#lv4 *{animation:none!important;transition:none!important}}
 
 .level:has(#lv4) #lvcorner{top:72px;right:20px}@media(max-width:760px){.level:has(#lv4) #lvcorner{top:66px;right:12px}}
+@media(max-height:480px) and (orientation:landscape){#lv4.touch.play #d-pads{grid-template-columns:repeat(3,62px);right:12px;bottom:12px}#lv4.touch.play #d-pads button,#lv4.touch.play #d-pads button:nth-child(n+4){min-height:52px;grid-column:auto}#lv4.touch.play #d-pads button[data-k=cut]:nth-child(n+4){grid-column:3}#lv4.touch.play #d-pads button{font-size:14px}#lv4.touch #d-low{width:26vw}#lv4.touch #d-seis{height:34px}}

@@ -1,6 +1,7 @@
 // A jointed figure: one skinned skin per material, posed by hand and foot targets rather than joint angles.
 import * as THREE from 'three';
 import { V, clamp, lerp, cloth, metal, std, surface, weld, noise3, C } from '../gl.js';
+import { clothe } from '../cast.js';
 const UP = V(0, 1, 0), BONES = ['hips', 'spine', 'chest', 'head', 'armR', 'foreR', 'handR', 'armL', 'foreL', 'handL', 'legR', 'shinR', 'footR', 'legL', 'shinL', 'footL'], I = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const REST = { hips: [0, 0.98, 0], spine: [0, 1.12, 0], chest: [0, 1.32, 0], head: [0, 1.62, 0.01] };
 for (const [s, k] of [['R', -1], ['L', 1]]) Object.assign(REST, { ['arm' + s]: [k * 0.205, 1.5, 0], ['fore' + s]: [k * 0.205, 1.2, 0], ['hand' + s]: [k * 0.205, 0.93, 0], ['leg' + s]: [k * 0.1, 0.94, 0], ['shin' + s]: [k * 0.1, 0.5, 0], ['foot' + s]: [k * 0.1, 0.07, 0] });
@@ -51,7 +52,7 @@ export class Body {
     this.makeHead(this.bones.head, look, over, sash, leather, steel, flesh);
     const kn = this.knife = new THREE.Group(); if (look.knife) { this.bones.handR.add(kn); kn.position.set(0, -0.035, 0.01); add(kn, tube(0.014, 0.016, 0.13, 10), leather, 0, 0, 0, Math.PI / 2); add(kn, ball(0.02), bone, 0, 0, -0.07); const bl = add(kn, surface(12, 26, (u, v) => { const a = u * 6.28318, w = (0.021 * (1 - v ** 2.4) + 0.001) * (0.75 + 0.25 * Math.sin(v * 3.1)), c = 0.055 * v * v; return [Math.cos(a) * w * 0.3, Math.sin(a) * w + c, 0.06 + v * 0.34]; }), std(0xe9dfc4, 0.2, 0, { emissive: 0xbfae86, emissiveIntensity: 0.12, side: THREE.DoubleSide })); bl.castShadow = true; }
     if (look.scarf) { this.scarf = Array.from({ length: 11 }, () => V(0, 0, 0)); this.sg = new THREE.PlaneGeometry(1, 1, 3, 10); this.scarfMesh = add(scene, this.sg, cloth(look.scarf)); this.scarfMesh.frustumCulled = false; }
-    this.pose = structuredClone(STAND); this.feet = [0, 1].map(() => ({ at: V(0, 0, 0), from: V(0, 0, 0), to: V(0, 0, 0), t: 1, y: 0 })); this.fresh = true; this.q = {}; this.vel = V(0, 0, 0);
+    this.pose = structuredClone(STAND); this.feet = [0, 1].map(() => ({ at: V(0, 0, 0), from: V(0, 0, 0), to: V(0, 0, 0), t: 1, y: 0 })); this.fresh = true; this.q = {}; this.vel = V(0, 0, 0); clothe(this, look);
   }
   hang(o, top, low) { const f = o.onBeforeCompile; o.onBeforeCompile = s => { f(s); s.uniforms.uSway = this.sway; s.vertexShader = 'uniform vec3 uSway; uniform float uTime;\n' + s.vertexShader.replace('vO=position;', `vO=position; { float lo=smoothstep(${top.toFixed(3)},${low.toFixed(3)},position.y); lo*=lo; transformed.xz+=lo*uSway.xz*.35; transformed.y+=lo*length(uSway.xz)*.1; transformed.x+=lo*.02*sin(uTime*5.+position.y*11.+position.z*9.); transformed.z+=lo*.025*sin(uTime*6.3+position.x*14.+position.y*7.); }`); }; const k = o.customProgramCacheKey; o.customProgramCacheKey = () => k() + 'hang' + top + low; return o; }
   makeHead(h, look, over, sash, leather, steel, flesh) {

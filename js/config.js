@@ -10,6 +10,7 @@ export const T = {
   duskAt: 210, keepOnDeath: 0.25, worldRadius: 285, decoyTime: 14,
 };
 export const SMUGGLER = 'new'; // 'old' brings back the smuggler made in code
+export const CAST = 'new'; // 'old' brings back the clan people made in code
 export const WORM = 'new'; // 'old' brings back the worm made in code
 export const COSTS = [60, 160, 360];
 export const UPGRADES = [

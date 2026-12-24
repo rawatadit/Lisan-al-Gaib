@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeWorld, N, CELL, HALF } from '../world.js';
 import { V, C, clamp, lerp, smooth, surface, weld, join, noise3, cloth, metal, std, wire } from '../gl.js';
-import { D } from './rules.js';
+import { D } from './rules.js'; import { CAST } from '../config.js'; import { loadCast, mob, mobMat } from '../cast.js';
 export const SUN = Math.atan2(0.97, 0.24); // the terrace opens towards the sunset
 export function ring() {
   const W = makeWorld('the ring'), base = 4; W.rocks.length = 0; W.spires.length = 0; W.home.r = 0;
@@ -32,6 +32,10 @@ export class Crowd {
     const m = this.mesh = new THREE.InstancedMesh(geo, mat, n); m.castShadow = !low; m.receiveShadow = true; m.frustumCulled = false; const q = new THREE.Quaternion(), tones = [0x6f5640, 0x8a6c4c, 0x55443a, 0x7b4f36, 0x9a8260, 0x4b4038, 0x64503f]; let k = 0;
     for (let i = 0; k < n && i < 900; i++) { const row = k % 3, a = SUN + 0.78 + (k + 0.5) / n * (6.28 - 1.56) + 0.05 * Math.sin(i * 9), r = [14.7, 15.7, 18.5][row] + 0.4 * Math.sin(i * 5.3), x = Math.sin(a) * r, z = Math.cos(a) * r, s = 0.96 + 0.14 * Math.abs(Math.sin(i * 7.7)); if (SEATS.some(o => Math.hypot(o.x - x, o.z - z) < 1.3)) { k++; m.setMatrixAt(k - 1, new THREE.Matrix4().makeScale(0, 0, 0)); continue; } q.setFromAxisAngle(V(0, 1, 0), Math.atan2(-x, -z) + 0.25 * Math.sin(i * 3)); m.setMatrixAt(k, new THREE.Matrix4().compose(V(x, W.height(x, z) - 0.03, z), q, V(s, s, s))); m.setColorAt(k, C(tones[(i * 3) % tones.length])); k++; }
     m.count = k; scene.add(m);
+    if (CAST !== 'old') loadCast().then(K => { // the Blender-built figure takes over, with the same swinging arm and the same instances
+      const was = m.geometry, still = !was.attributes.arm.array.some(x => x), g = mob(K).clone(); if (still) g.attributes.arm.array.fill(0); m.geometry = g; was.dispose(); const old = m.material;
+      m.material = mobMat(K, { uniforms: u, vpars: V0.replace('attribute float arm; varying vec3 vO,vTone;', 'attribute float arm; varying vec3 vTone;'), normal: move + 'vec3 objectNormal=normal; if(arm>0.){ objectNormal.yz=rt(-A)*objectNormal.yz; }\n#ifdef USE_TANGENT\n vec3 objectTangent=vec3(tangent.xyz);\n#endif\n', move: 'vTone=vec3(1.);\n#ifdef USE_INSTANCING_COLOR\n vTone=instanceColor;\n#endif\n if(arm>0.){ transformed.yz-=vec2(1.5,0.); transformed.yz=rt(-A)*transformed.yz; transformed.yz+=vec2(1.5,0.); } transformed.y+=up*.045*step(.1,position.y); transformed.x+=.025*sin(beat*1.8+id)*position.y*.6; transformed.z+=.03*up*position.y; transformed*=near;', fpars: 'varying vec3 vTone;', tone: 'vTone', pre: 'diffuseColor.rgb/=max(vTone,vec3(.01));' }); old.dispose();
+    }).catch(e => console.info('Using the simple crowd:', e.message));
   }
   frame(dt, heat, eye) { this.heat.value += (heat - this.heat.value) * (1 - Math.exp(-dt * 3)); this.beat.value += dt * 1.55; this.eye.value.copy(eye); }
 }
