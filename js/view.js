@@ -7,6 +7,7 @@ import { Land } from './land.js';
 import { Worm } from './worm3d.js';
 import { Dust } from './dust.js';
 import { Player, Camp, pegs } from './props.js';
+import { ClanLand } from './clan.js';
 import { Flyer, loadFlyer } from './flyer.js';
 
 export class View {
@@ -20,7 +21,7 @@ export class View {
   }
   setWorld(W) {
     if (this.group) { this.group.remove(this.craft.group); this.scene.remove(this.group); this.group.traverse(o => { o.geometry?.dispose(); }); }
-    this.world = W; const g = this.group = new THREE.Group(); this.scene.add(g); this.land.build(W, g); this.camp = new Camp(W, g, this.craft);
+    this.world = W; const g = this.group = new THREE.Group(); this.scene.add(g); this.land.build(W, g); this.camp = W.plan ? new ClanLand(W, g) : new Camp(W, g, this.craft);
   }
   clearSteps() { this.land.clearSteps(); }
   burst(x, z, k = 1) { this.dust.burst(this.world, x, z, k); this.land.crater(x, z); }

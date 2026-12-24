@@ -46,3 +46,9 @@ export const F = {
   rollTime: 0.55, rollCooldown: 1.9, rollSpeed: 30, hull: 100, shot: 4, mine: 12, wall: 16, scrape: 7, maul: 34, spill: 0.6, bloom: 4,
   burst: 9, spread: 2.6, hitRadius: 3.6, flight: 0.22, wake: 0.34, leap: 66, contract: 60,
 };
+// The long walk. Water is 0 to 100; costs are per second.
+export const L = {
+  walk: 0.33, run: 1.35, lead: 1, rest: 0.04, jar: 35, collapse: 26, found: 56,
+  softBeat: 0.19, runBeat: 0.35, beatNoise: 0.56, breakTime: 0.45, evenness: 0.16,
+  cover: 0.74, calmTime: 11, gustTime: 7, badLanding: 62,
+};

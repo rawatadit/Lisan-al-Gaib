@@ -8,7 +8,8 @@ export function hashSeed(str) { let h = 2166136261; for (const c of str) h = Mat
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 
-export function makeWorld(name) {
+// layout(R) may hand in its own home, rocks and jars (see walk.js); without it the day's harvest desert is made.
+export function makeWorld(name, layout) {
   const seed = hashSeed(name), R = rng(seed);
   const hash = (i, j) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + seed | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
   const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = smooth(0, 1, x - i), v = smooth(0, 1, z - j); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
@@ -19,10 +20,11 @@ export function makeWorld(name) {
     return 8.5 * ridge((a + 46 * w) / 66) * (0.3 + 0.7 * noise(a / 130 + 9, b / 130)) + 2 * ridge((a * 0.9 + b * 0.4 + 22 * noise(x / 40, z / 40)) / 25) * noise(x / 60 + 5, z / 60) + 3 * noise(x / 170, z / 170 + 3);
   };
 
-  const home = { x: 0, z: 0, r: 22, top: 3.4, home: true }, rocks = [home], veins = [];
+  const plan = layout?.(R), home = plan?.home || { x: 0, z: 0, r: 22, top: 3.4, home: true }, rocks = [home], veins = [];
+  if (plan) { rocks.push(...plan.rocks); for (let i = 0; i < 12; i++) veins.push({ x: 900 + i, z: 900, amount: 0, full: 1, r: 0.01 }); } // no spice out here
   const far = (list, x, z, d) => list.every(o => Math.hypot(o.x - x, o.z - z) > d + (o.r || 0));
   const COUNT = 12;
-  for (let i = 0, n = 0; i < COUNT && n < 4000; n++) {
+  for (let i = 0, n = 0; !plan && i < COUNT && n < 4000; n++) {
     const d = 58 + 190 * (i / (COUNT - 1)) + (R() - 0.5) * 20, a = i * 2.4 + wind + (R() - 0.5) * 1.4;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (!far(veins, x, z, 36)) continue;
@@ -30,7 +32,7 @@ export function makeWorld(name) {
     veins.push({ x, z, amount, full: amount, r: 5.5 }); i++;
   }
   // A refuge stands a tense sprint away from most veins, never next to one.
-  for (let n = 0; rocks.length < 14 && n < 4000; n++) {
+  for (let n = 0; !plan && rocks.length < 14 && n < 4000; n++) {
     const v = veins[(rocks.length - 1) % veins.length], a = R() * 6.28, d = 30 + R() * 22, r = 6.5 + R() * 5;
     const x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
     if (Math.hypot(x, z) > 262 || !far(rocks, x, z, 24 + r) || !far(veins, x, z, 17 + r)) continue;
@@ -48,7 +50,7 @@ export function makeWorld(name) {
   }
   for (let i = 0; i < 9; i++) {
     const a = -Math.PI / 2 + (i - 4) * 0.27, s = 4 + R() * 2.4 - Math.abs(i - 4) * 0.35;
-    spires.push({ x: Math.cos(a) * 17.5, z: Math.sin(a) * 17.5, r: s, h: s * (2.5 + R() * 1.5) - Math.abs(i - 4), rot: R() * 6.28 });
+    spires.push({ x: home.x + Math.cos(a) * 17.5, z: home.z + Math.sin(a) * 17.5, r: s, h: s * (2.5 + R() * 1.5) - Math.abs(i - 4), rot: R() * 6.28 });
   }
 
   const rockAt = (x, z) => {
@@ -76,5 +78,5 @@ export function makeWorld(name) {
     let h = 0; for (let q = 0; q < 4; q++) { const k = (j + q - 1) * N + i - 1; h += b[q] * (a[0] * A[k] + a[1] * A[k + 1] + a[2] * A[k + 2] + a[3] * A[k + 3]); } return h;
   };
   const mask = sample(M);
-  return { name, home, wind, noise, rocks, veins, spires, H, M, dunes, height: sample(H), onRock: (x, z) => mask(x, z) > 0.45, rng: R };
+  return { name, home, plan, wind, noise, rocks, veins, spires, H, M, dunes, height: sample(H), onRock: (x, z) => mask(x, z) > 0.45, rng: R };
 }

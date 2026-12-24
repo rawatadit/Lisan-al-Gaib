@@ -34,7 +34,7 @@ export function draw(run, yaw, dt, bearings = true) {
   if (bearings) {
     for (const [d, r] of by(run.world.rocks.filter(r => !r.home)).slice(0, 2)) if (d > r.r) mark(r, d, '#d8a08c', x => { g.moveTo(x - 8, 25); g.lineTo(x - 2, 12); g.lineTo(x + 8, 25); }, '');
     const used = []; for (const [d, v] of by(run.world.veins.filter(v => v.amount > 1)).slice(0, 4)) { const x = X(at(v)), clear = used.every(u => Math.abs(u - x) > 30); used.push(x); mark(v, d, '#2ff0dc', x => { g.moveTo(x, 9); g.lineTo(x + 6, 18); g.lineTo(x, 27); g.lineTo(x - 6, 18); }, clear ? `${Math.round(d)}` : ''); }
-    const hd = Math.hypot(p.x, p.z); if (hd > 24) mark({ x: 0, z: 0 }, hd, '#ffc47a', x => { g.moveTo(x - 9, 18); g.lineTo(x, 8); g.lineTo(x + 9, 18); g.rect(x - 6, 18, 12, 8); }, '');
+    const hm = run.world.home, hd = Math.hypot(p.x - hm.x, p.z - hm.z); if (hd > 24) mark(hm, hd, '#ffc47a', x => { g.moveTo(x - 9, 18); g.lineTo(x, 8); g.lineTo(x + 9, 18); g.rect(x - 6, 18, 12, 8); }, '');
     if (wd < 135 || w.state !== 'prowl') { const x = X(at(w)), k = 0.35 + 0.65 * Math.max(0, 1 - wd / 140); g.strokeStyle = '#ff5a36'; g.lineWidth = 3 + 3 * k; for (let i = 0; i < 3; i++) { g.globalAlpha = Math.max(0, Math.sin(run.t * 6 - i)) * 0.7 + 0.3; g.beginPath(); g.arc(x, 27, 5 + i * 6 * k, Math.PI, 0); g.stroke(); } g.globalAlpha = 1; }
   }
 }
@@ -58,7 +58,7 @@ function radar(run, yaw, dt) {
   g.restore(); const [hx, hy, out] = rim(at(w), 7), rel = out ? Math.atan2(hx, -hy) : Math.atan2(-Math.sin(w.dir) * fz + Math.cos(w.dir) * fx, Math.sin(w.dir) * fx + Math.cos(w.dir) * fz);
   if (hot) { g.strokeStyle = '#ff5a36'; g.lineWidth = 2; g.globalAlpha = 1 - beat; g.beginPath(); g.arc(hx, hy, 6 + 9 * beat, 0, TAU); g.stroke(); g.globalAlpha = 1; }
   g.save(); g.translate(hx, hy); g.rotate(rel); g.fillStyle = '#ff5a36'; g.strokeStyle = '#ffeeda'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -9); g.lineTo(6.5, 6); g.lineTo(0, 3); g.lineTo(-6.5, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
-  const [cx, cy, away] = rim(at({ x: 0, z: 0 }), 7); g.fillStyle = '#ffc47a'; if (away || Math.hypot(cx, cy) > 12) { g.beginPath(); g.moveTo(cx - 6, cy); g.lineTo(cx, cy - 6); g.lineTo(cx + 6, cy); g.lineTo(cx + 4, cy); g.lineTo(cx + 4, cy + 5); g.lineTo(cx - 4, cy + 5); g.lineTo(cx - 4, cy); g.fill(); }
+  const [cx, cy, away] = rim(at(run.world.home), 7); g.fillStyle = '#ffc47a'; if (away || Math.hypot(cx, cy) > 12) { g.beginPath(); g.moveTo(cx - 6, cy); g.lineTo(cx, cy - 6); g.lineTo(cx + 6, cy); g.lineTo(cx + 4, cy); g.lineTo(cx + 4, cy + 5); g.lineTo(cx - 4, cy + 5); g.lineTo(cx - 4, cy); g.fill(); }
   g.save(); g.rotate(Math.atan2(-Math.sin(p.face) * fz + Math.cos(p.face) * fx, Math.sin(p.face) * fx + Math.cos(p.face) * fz)); g.fillStyle = '#ffeeda'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(0, 2.5); g.lineTo(-5, 5); g.fill(); g.restore();
   g.strokeStyle = hot ? '#ff5a36' : '#ffeedaaa'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke();
   const d = Math.hypot(w.x - p.x, w.z - p.z); if (lastD !== null && dt > 0) closing += ((lastD - d) / dt - closing) * Math.min(1, dt * 2.5); lastD = d; text('far', d < 12 ? 'Worm right here' : `Worm ${Math.round(d / 5) * 5} m${closing > 1.5 ? ', closing' : closing < -1.5 ? ', leaving' : ''}`); $('far').className = d < 60 && closing > 1.5 ? 'near' : '';

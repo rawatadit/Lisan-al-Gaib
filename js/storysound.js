@@ -1,0 +1,16 @@
+// Storm, alarms, heartbeat and the far knocker. Synthesised, like everything else.
+import { rig, tone, hiss } from './audio.js';
+let e = null;
+export function start() {
+  const r = rig(); if (!r || e) return; const { ac, out, nb } = r, bus = ac.createGain(); bus.connect(out);
+  const loop = (type, f, q) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(bus); s.start(); return { s, b, g }; };
+  const ring = ac.createOscillator(), rg = ac.createGain(); ring.frequency.value = 3950; rg.gain.value = 0; ring.connect(rg).connect(bus); ring.start(); e = { ac, bus, wind: loop('bandpass', 380, 0.8), grit: loop('highpass', 3600, 0.5), low: loop('lowpass', 75, 5), rg, stop: [ring] };
+}
+export function stop() { if (!e) return; const q = e; e = null; q.bus.gain.setTargetAtTime(0.0001, q.ac.currentTime, 0.3); setTimeout(() => { [q.wind.s, q.grit.s, q.low.s, ...q.stop].forEach(n => n.stop()); q.bus.disconnect(); }, 2000); }
+export function frame({ wind = 0, grit = 0, low = 0, ring = 0, t = 0 }) { if (!e) return; const n = e.ac.currentTime, to = (p, v, k = 0.15) => p.setTargetAtTime(v, n, k); to(e.wind.g.gain, wind * (0.8 + 0.2 * Math.sin(t * 1.3))); to(e.wind.b.frequency, 300 + 260 * wind + 90 * Math.sin(t * 0.8)); to(e.grit.g.gain, grit * 0.2); to(e.low.g.gain, low); to(e.rg.gain, ring * 0.025); }
+export const sfx = {
+  cough: () => { tone(120, 40, 0.18, 0.5, 'sawtooth'); hiss(900, 120, 0.25, 0.5); }, flareout: () => { tone(150, 22, 1.5, 0.9); hiss(4200, 70, 1.8, 1.1); tone(900, 60, 2.6, 0.12, 'sawtooth'); }, alarm: () => { tone(880, 880, 0.17, 0.1, 'square'); tone(660, 660, 0.17, 0.1, 'square', 0.2); }, pull: () => { tone(1240, 1240, 0.09, 0.1, 'square'); tone(1240, 1240, 0.09, 0.1, 'square', 0.13); },
+  thunder: () => { hiss(1600, 50, 2.6, 0.9); tone(70, 25, 2.2, 0.6); }, tear: () => { hiss(6000, 200, 1.1, 1.1); tone(420, 40, 1, 0.5, 'sawtooth'); tone(1900, 240, 0.7, 0.18, 'square'); }, crack: () => { for (let i = 0; i < 5; i++) tone(3400 - i * 380, 1500, 0.05, 0.16, 'triangle', i * 0.035); hiss(8000, 2500, 0.16, 0.35); }, hit: () => { tone(90, 18, 1.8, 1); hiss(5200, 60, 2.2, 1.3); tone(260, 30, 0.9, 0.5, 'square'); },
+  heart: () => { tone(58, 34, 0.17, 0.6); tone(50, 30, 0.2, 0.42, 'sine', 0.24); }, breath: () => hiss(1300, 420, 0.9, 0.09), rise: () => { tone(34, 62, 4, 0.7, 'triangle'); tone(41, 30, 4, 0.4, 'sawtooth'); hiss(700, 160, 4, 0.7); }, roar: () => { tone(130, 30, 3.2, 0.5, 'sawtooth'); tone(88, 36, 3.4, 0.5, 'square'); hiss(2600, 120, 3.2, 1); }, gulp: () => { tone(70, 24, 0.9, 0.9); hiss(900, 90, 0.9, 0.7); }, growl: () => { tone(52, 40, 2.4, 0.4, 'sawtooth'); hiss(420, 160, 2.2, 0.5); },
+  far: () => tone(150, 58, 0.18, 0.17), gust: () => hiss(300, 1500, 2.2, 0.25), scuff: e => { hiss(1500, 300, 0.24, 0.16); if (e?.even) tone(150, 90, 0.12, 0.2); }, drink: () => { for (let i = 0; i < 3; i++) tone(300 + i * 40, 520 + i * 60, 0.1, 0.13, 'sine', i * 0.22); }, rest: () => [330, 440].forEach((f, i) => tone(f, f, 0.6, 0.08, 'triangle', i * 0.12)), blade: () => { tone(2600, 3400, 0.5, 0.05, 'triangle'); hiss(9000, 5000, 0.3, 0.12); }, title: () => { tone(55, 54, 3.4, 0.4, 'sawtooth'); tone(82, 81, 3.2, 0.2, 'triangle'); },
+};

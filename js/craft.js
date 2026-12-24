@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, V, C, clamp, lerp, wire, std, metal, surface, weld, join } from './gl.js';
 const tube = (r0, r1, h, n = 14) => new THREE.CylinderGeometry(r1, r0, h, n, 1), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), ball = (r, a = 24, b = 16) => new THREE.SphereGeometry(r, a, b);
 const lamp = (r, g, b) => new THREE.MeshBasicMaterial({ color: C(r, g, b) }), flip = g => { g.index.array.reverse(); g.computeVertexNormals(); return g; };
-class Kit { // gathers geometry per material, then bakes one mesh each
+export class Kit { // gathers geometry per material, then bakes one mesh each
   constructor() { this.m = new Map(); }
   add(mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { const g = geo.clone(); g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz))); if (sx * sy * sz < 0) g.index.array.reverse(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (!this.m.has(mat)) this.m.set(mat, []); this.m.get(mat).push(g); return this; }
   both(mat, geo, x, y, z, rx = 0, ry = 0, rz = 0) { for (const s of [1, -1]) this.add(mat, geo, s * x, y, z, rx, s * ry, s * rz); return this; }
@@ -21,7 +21,7 @@ function loft(secs) {
   const plate = (a0, a1, p0, p1, off = 0.035, nu = 18, nv = 18) => surface(nu, nv, (u, v) => { const e = Math.min(u, 1 - u, v * 1.2, (1 - v) * 1.2) * 14; return P(lerp(a0, a1, u), lerp(p0, p1, v), off * clamp(e * 2 + 0.05)); });
   return { hull, plate, P };
 }
-let shared; const mats = () => shared ||= {
+let shared; export const mats = () => shared ||= {
   dark: metal(0x26282b, 0.5, 0.7), steel: metal(0x74706a, 0.36, 0.9), brass: metal(0xa06c34, 0.36, 0.85), paint: metal(0x94795a, 0.55, 0.35), stripe: metal(0x7c2a1c, 0.55, 0.3), slate: metal(0x6d6250, 0.5, 0.45),
   black: metal(0x121114, 0.38, 0.75), iron: metal(0x2d2224, 0.42, 0.8), blood: metal(0x5c100c, 0.4, 0.45), glass: std(0x1c130b, 0.06, 0.25, { emissive: 0x7a3a10, emissiveIntensity: 0.14, envMapIntensity: 2 }),
 };

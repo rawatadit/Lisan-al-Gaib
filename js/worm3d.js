@@ -10,11 +10,13 @@ const RINGS = 84, STEP = 1.05, BODY = `
   float prof(float L,float a){ float up=max(sin(a),0.),x=L+.16*sin(a*7.)+.1*sin(a*17.+L*.4),k=x/2.5,f=fract(k),id=floor(k); float plate=smoothstep(0.,.12,f)*(1.-.5*f)*.145-.05*exp(-f*f*160.);
     float ridge=pow(abs(cos(a*4.5+.8)),6.)*.035*(1.-f); float keel=up*up*up*smoothstep(.35,1.,abs(cos(a*3.+1.571)))*smoothstep(0.,.2,f)*(1.-f)*.16; return 1.+plate+ridge+keel+.028*sin(L*.34+uTime*2.6)+.02*sin(id*2.7+a*2.); }
   vec3 body(float u,float a){ float e=u/${RINGS - 1}.,L=u*${STEP}; vec3 c=sp(u,0),t=normalize(sp(u-.6,0)-sp(u+.6,0)),s=sp(u,1); s=normalize(s-t*dot(s,t)); vec3 n=cross(t,s); float R=4.45*(e>.5?1.-pow((e-.5)/.5,1.7)*.95:1.+.1*sin(e*6.28)); R*=mix(1.,prof(L,a),smoothstep(0.,.025,e)); return c+(s*cos(a)+n*sin(a)*.95)*R; }`;
+// The last lines draw the old scar along its side: the same worm, all story long.
 const HIDE = `
   vec3 g=wn,tn=normalize(vT-g*dot(vT,g)),bn=cross(g,tn); vec2 q=vec2(vS.x*.95493,vS.y/5.2); vec3 a=texture2D(tHide,q).xyz,b=texture2D(tHide,q*3.+.4).xyz,r=texture2D(tRock,q*.5).xyz; float f=fract((vS.y+.16*sin(vS.x*7.)+.1*sin(vS.x*17.+vS.y*.4))/2.5);
   vec2 d=(a.xy*2.-1.)*1.15+(b.xy*2.-1.)*.5+(r.xy*2.-1.)*.55; wn=normalize(g+bn*d.x+tn*d.y); float edge=smoothstep(.12,.2,f)*smoothstep(.5,.2,f),deep=exp(-f*f*220.)+smoothstep(.93,1.,f);
   vec3 c=mix(vec3(.075,.045,.032),vec3(.27,.175,.115),a.z*.75+r.z*.3); c=mix(c,vec3(.42,.31,.22),edge*r.z*.65); c=mix(c,vec3(.36,.24,.17),smoothstep(-.2,-.9,g.y)*.5); c*=.62+.5*b.z; c*=1.-.75*deep; cav=clamp((.35+.75*a.z)*(1.-.8*deep),0.,1.);
-  float sand=smoothstep(.25,.9,g.y+(r.z-.5)*.9)*.75+smoothstep(.45,.15,a.z)*.35; c=mix(c,vec3(.5,.3,.165),clamp(sand,0.,.85)*(1.-.5*deep)); diffuseColor.rgb=c; roughnessFactor=mix(.62+.25*b.z,.97,sand);`;
+  float sand=smoothstep(.25,.9,g.y+(r.z-.5)*.9)*.75+smoothstep(.45,.15,a.z)*.35; c=mix(c,vec3(.5,.3,.165),clamp(sand,0.,.85)*(1.-.5*deep)); diffuseColor.rgb=c; roughnessFactor=mix(.62+.25*b.z,.97,sand);
+  { float L=vS.y,s=abs(vS.x-1.75-.22*sin(L*.42)-.1*sin(L*1.3)-(r.z-.5)*.1),e=smoothstep(3.5,6.,L)*smoothstep(33.,25.,L),k=smoothstep(.13,.03,s)*e; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.33,.26)*(.55+.6*b.z),k*.85); diffuseColor.rgb*=1.-.55*smoothstep(.035,.0,s)*e; roughnessFactor=mix(roughnessFactor,.45,k); }`;
 export class Worm {
   constructor(scene, low) {
     this.data = new Float32Array(RINGS * 2 * 4); this.spine = new THREE.DataTexture(this.data, RINGS, 2, THREE.RGBAFormat, THREE.FloatType); this.spine.needsUpdate = true; const u = { uSpine: { value: this.spine } };

@@ -6,11 +6,12 @@ import { View } from './view.js';
 import * as audio from './audio.js';
 import * as hud from './hud.js';
 import { FlightMode } from './flightmode.js';
+import { Story } from './crossing.js';
 
 const $ = id => document.getElementById(id), body = document.body, canvas = $('world');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ms = MILESTONES[0], fly = MILESTONES[1];
-let flight, cargo = 0; // cargo: the haul waiting to be flown out
+let flight, story, cargo = 0; // cargo: the haul waiting to be flown out
 let view, world, run, playing = false, paused = false, ended = 0, dusk = false, hintT = 0, touch = matchMedia('(pointer:coarse)').matches, attractT = 4;
 const ctl = { yaw: Math.PI, pitch: 0.34, title: true }, key = {}, once = {}; let lookIdle = 9;
 const stick = { x: 0, y: 0, id: null };
@@ -31,7 +32,7 @@ function camp(res, fresh = []) {
   $('goals').innerHTML = goals.map(g => `<li class="${save.goals[g.id] ? 'done' : ''} ${fresh.includes(g.id) ? 'new' : ''}"><span>${g.text}</span><small>${g.part}</small></li>`).join('');
   cargo = res?.home ? res.haul : 0; const F2 = save.fly?.goals || {}; $('flyBtn').className = cargo ? 'hot' : ''; $('flyBtn').innerHTML = cargo ? `Fly it out<small>Sell ${cargo} spice beyond the storm for as much again</small>` : 'Fly a contract<small>Carry 60 spice through the storm. Raiders are out</small>';
   $('ms2').textContent = fly.name; $('goals2').innerHTML = fly.goals.map(g => `<li class="${F2[g.id] ? 'done' : ''}"><span>${g.text}</span></li>`).join('');
-  shop(); const d = today(); $('daily').textContent = `Today’s desert is the same all day, so learn it. Best haul today: ${save.daily[d] || 0}. Best ever: ${save.best}.`;
+  story?.menu(); shop(); const d = today(); $('daily').textContent = `Today’s desert is the same all day, so learn it. Best haul today: ${save.daily[d] || 0}. Best ever: ${save.best}.`;
   $('camp').scrollTop = 0;
 }
 function shop() {
@@ -44,14 +45,23 @@ $('shop').onclick = e => { const b = e.target.closest('button'); if (!b || b.dis
 function loadWorld() { const d = today(); world = makeWorld(d); view.setWorld(world); }
 function idle() { world.veins.forEach(v => v.amount = v.full); run = new Run(world, {}); view.hidePlayer = true; attractT = 3; }
 function begin() {
-  if (!view || playing || flight.on) return; audio.start(); if (world.name !== today()) loadWorld();
+  if (!view || playing || flight.on || story.on) return; audio.start(); if (world.name !== today()) loadWorld();
   world.veins.forEach(v => v.amount = v.full); run = new Run(world, save.up); view.hidePlayer = false; view.clearSteps(); view.snap = true;
   Object.assign(ctl, { title: false, pitch: 0.34 }); const v = world.veins[0]; ctl.yaw = Math.atan2(v.x, v.z + 1); // start facing the nearest spice
   run.p.x = Math.sin(ctl.yaw) * 11; run.p.z = Math.max(-2, Math.cos(ctl.yaw) * 11); run.p.face = ctl.yaw;
   body.classList.add('play'); body.classList.toggle('touch', touch); playing = true; paused = false; ended = 0; dusk = false; hud.reset(); clear(); size(); canvas.focus();
   hud.toast(save.runs ? 'Bring back more than last time' : 'Blue shimmer on the horizon is spice', '', 3.5);
 }
+// The long walk is played by this same loop with its own rules (walk.js); crossing.js does the rest.
+function playWalk(r, fresh) {
+  run = r; view.hidePlayer = false; view.clearSteps(); view.snap = true; Object.assign(ctl, { title: false, pitch: 0.34, yaw: Math.PI }); body.classList.remove('story'); body.classList.add('play'); body.classList.toggle('touch', touch); playing = true; paused = false; ended = 0; dusk = true; hud.reset(); clear(); size(); canvas.focus(); $('tDrill').textContent = 'Break step'; $('fade').style.opacity = 0;
+  hud.toast(fresh ? 'Carved stones. This is someone’s land' : 'Back at the last rock', '', 3.5);
+}
 function finish(quit) {
+  if (run.walk) {
+    if (!quit && run.state === 'dead') { story.retry(); return; }
+    playing = false; $('tDrill').textContent = 'Drill'; if (quit) { story.exit(); return; } story.on = true; story.build(); story.go('found'); return;
+  }
   const res = run.result(); if (quit) { res.quit = true; res.kept = 0; res.home = false; }
   save.bank += res.kept; save.runs++; const d = today(); if (res.home) { save.best = Math.max(save.best, res.haul); save.daily = { [d]: Math.max(save.daily[d] || 0, res.haul) }; save.taught = true; }
   const fresh = quit ? [] : ms.goals.filter(g => !save.goals[g.id] && g.done(res)).map(g => g.id); fresh.forEach(id => save.goals[id] = 1); store();
@@ -66,6 +76,7 @@ const SAY = {
 };
 function events() {
   for (const e of run.events) {
+    const own = run.walk && playing && story.event(e, hud.toast); if (e.type === 'found') ended = 0.02; if (e.type === 'collapse') ended = 3; if (own) continue;
     const w = run.w, d = Math.hypot(w.x - run.p.x, w.z - run.p.z);
     if (e.type === 'breach') { view.burst(w.sx, w.sz, 1); view.shake = Math.max(view.shake, 1.25 * Math.max(0, 1 - d / 140)); }
     if (e.type === 'crash') { view.burst(e.x, e.z, 0.8); view.shake = Math.max(view.shake, 1.1 * Math.max(0, 1 - d / 120)); }
@@ -83,6 +94,7 @@ function events() {
 function prompt() {
   const p = run.p, w = run.w, E = touch ? 'Hold Drill' : 'Hold <kbd>E</kbd>'; let s = '';
   if (run.state !== 'play') s = '';
+  else if (run.walk) s = story.prompt(touch);
   else if (w.state === 'breach' && Math.hypot(w.x - p.x, w.z - p.z) < 60) s = '';
   else if (w.state === 'strike' && Math.hypot(w.sx - p.x, w.sz - p.z) < 16) s = p.leapCd > 0 ? '' : touch ? 'Tap Leap' : 'Leap with <kbd>Space</kbd>. Hold it to go further';
   else if (run.atHome && p.haul > 0) s = `${E} to bank ${Math.floor(p.haul)} spice and end the run`;
@@ -99,7 +111,7 @@ function prompt() {
 const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'soft', ShiftRight: 'soft', KeyE: 'use' };
 addEventListener('keydown', e => {
   if (!playing) return; if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) pause(!paused); e.preventDefault(); return; } if (paused) return;
-  const m = MAP[e.code]; if (m) { key[m] = true; e.preventDefault(); } if (e.code === 'Space') { if (!e.repeat) once.leap = true; key.leap = true; e.preventDefault(); } if (e.code === 'KeyQ' && !e.repeat) once.knock = true; if (e.code === 'KeyM' && !e.repeat) toggleMute();
+  const m = MAP[e.code]; if (m) { key[m] = true; e.preventDefault(); } if (e.code === 'Space') { if (!e.repeat) once.leap = true; key.leap = true; e.preventDefault(); } if (e.code === 'KeyQ' && !e.repeat) once.knock = true; if (e.code === 'KeyE' && !e.repeat) once.tap = true; if (e.code === 'KeyM' && !e.repeat) toggleMute();
 });
 addEventListener('keyup', e => { const m = MAP[e.code]; if (m) key[m] = false; if (e.code === 'Space') key.leap = false; });
 addEventListener('blur', () => pause(true)); document.addEventListener('visibilitychange', () => document.hidden && pause(true));
@@ -115,8 +127,8 @@ canvas.addEventListener('pointermove', e => {
 });
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stick').firstElementChild.style.transform = ''; } if (e.pointerId === lookId) lookId = null; });
 const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); on(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => off?.()); b.addEventListener('contextmenu', e => e.preventDefault()); };
-hold('tDrill', () => key.use = true, () => key.use = false); hold('tLeap', () => { once.leap = true; key.leap = true; }, () => key.leap = false); hold('tKnock', () => once.knock = true);
-$('go').onclick = begin; $('flyBtn').onclick = () => { if (!view || playing || flight.on) return; audio.start(); if (world.name !== today()) loadWorld(); ctl.title = false; size(); body.classList.add('play'); flight.start({ cargo }); }; $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => { pause(false); canvas.focus(); }; $('quit').onclick = () => { paused = false; $('pause').hidden = true; finish(true); };
+hold('tDrill', () => { key.use = true; once.tap = true; }, () => key.use = false); hold('tLeap', () => { once.leap = true; key.leap = true; }, () => key.leap = false); hold('tKnock', () => once.knock = true);
+$('go').onclick = begin; $('flyBtn').onclick = () => { if (!view || playing || flight.on || story.on) return; audio.start(); if (world.name !== today()) loadWorld(); ctl.title = false; size(); body.classList.add('play'); flight.start({ cargo }); }; $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => { pause(false); canvas.focus(); }; $('quit').onclick = () => { paused = false; $('pause').hidden = true; finish(true); };
 function toggleMute() { save.mute = !save.mute; store(); audio.mute(save.mute); $('muteBtn').textContent = save.mute ? 'Sound off' : 'Sound on'; }
 $('muteBtn').onclick = () => { toggleMute(); $('muteBtn').blur(); }; audio.mute(save.mute); if (save.mute) $('muteBtn').textContent = 'Sound off';
 
@@ -125,25 +137,25 @@ function input(dt) {
   if (tl) { ctl.yaw += tl * dt * 2.2; lookIdle = 0.6; }
   // The camera drifts in behind you once you stop steering it.
   lookIdle += dt; if (lookIdle > 1.3 && run.p.speed > 1 && run.p.leap <= 0 && fwd > -0.2) { const d = Math.atan2(Math.sin(run.p.face - ctl.yaw), Math.cos(run.p.face - ctl.yaw)); ctl.yaw += d * Math.min(1, dt * 0.9); }
-  const s = Math.sin(ctl.yaw), c = Math.cos(ctl.yaw), i = { mx: s * fwd - c * side, mz: c * fwd + s * side, soft: key.soft, drill: key.use, bank: key.use, leap: once.leap, leapHold: key.leap, knock: once.knock };
-  once.leap = once.knock = false; return i;
+  const s = Math.sin(ctl.yaw), c = Math.cos(ctl.yaw), i = { mx: s * fwd - c * side, mz: c * fwd + s * side, soft: key.soft, drill: key.use, bank: key.use, tap: once.tap, leap: once.leap, leapHold: key.leap, knock: once.knock };
+  once.leap = once.knock = once.tap = false; return i;
 }
 
 // ---------- loop ----------
 let last = 0; const none = { mx: 0, mz: 0 }; let stepD = 0;
 function size() { const w = innerWidth, h = innerHeight; view?.resize(w, h, ctl.title && w > 760 ? Math.min(400, w * 0.42) / 2 : 0, ctl.title && w <= 760 ? h * 0.27 : 0); }
 function tick(dt) {
-  if (paused) return; if (flight?.on) { flight.tick(dt); return; }
+  if (paused) return; if (flight?.on) { flight.tick(dt); return; } if (story?.on) { story.tick(dt); return; }
   if (!playing) { // The worm puts on a show behind the menu.
     run.p.x = 0; run.p.z = 6; attractT -= dt; if (attractT < 0) { attractT = 13; const z = -22 + Math.random() * 14; run.w.x = -68; run.w.z = z + 40; run.w.trail.length = 1; run.startStrike(-66, z); } run.t = Math.min(run.t, 100);
   }
   const inp = playing && run.state === 'play' ? input(dt) : none, n = Math.max(1, Math.ceil(dt / 0.017));
-  for (let i = 0; i < n; i++) { run.step(dt / n, inp); inp.leap = inp.knock = false; }
-  events(); view.frame(run, dt, ctl); audio.mood(run, playing && run.state === 'play');
+  for (let i = 0; i < n; i++) { run.step(dt / n, inp); inp.leap = inp.knock = inp.tap = false; }
+  events(); if (story?.on) return; if (run.walk) story.frameWalk(dt); view.frame(run, dt, ctl); audio.mood(run, playing && run.state === 'play');
   if (!playing) return;
   if (!dusk && run.dark) { dusk = true; audio.sfx.dusk(); hud.toast('Night falls. It hears further now', 'bad', 3.5); }
   stepD += run.p.speed * dt; if (stepD > 2.4) { stepD = 0; if (!run.p.soft && run.p.lift === 0) audio.sfx.step(); }
-  hud.draw(run, ctl.yaw, dt); prompt();
+  hud.draw(run, ctl.yaw, dt); if (run.walk) story.hudWalk(); prompt();
   if (ended) { ended -= dt; if (ended < 0.5) $('fade').style.opacity = 1; if (ended <= 0) { ended = 0; finish(); } }
 }
 function loop(t) { requestAnimationFrame(loop); const raw = t - last; last = t; if (raw > 0 && raw < 500) view.pace(raw); tick(Math.min(0.05, raw / 1000)); }
@@ -153,8 +165,11 @@ async function boot() {
   try { view = new View(canvas, calm); } catch { $('wait').textContent = 'This browser has 3D graphics (WebGL) turned off, so the desert can’t be drawn. Try another browser.'; return; }
   loadWorld(); idle(); $('wait').textContent = 'Rolling out the ornithopter…'; await Promise.race([view.ready, new Promise(r => setTimeout(r, 12000))]); // slow line: start with the simple one, the model follows
   size(); addEventListener('resize', size); $('wait').hidden = true; $('go').hidden = $('flyBtn').hidden = false;
-  flight = new FlightMode(view, { world: () => world, idle: () => { idle(); return run; }, done: () => { idle(); camp(); size(); $('flyBtn').focus({ preventScroll: true }); } });
+  flight = new FlightMode(view, { world: () => world, idle: () => { idle(); return run; }, done: () => { idle(); camp(); size(); $('flyBtn').focus({ preventScroll: true }); },
+    storm: () => story.due, crash: () => { ctl.title = false; size(); story.start('crash'); } });
+  story = new Story(view, { play: playWalk, day: () => { loadWorld(); idle(); }, done: () => { camp(); size(); $('go').focus({ preventScroll: true }); } }); story.menu();
+  $('storyList').onclick = e => { const b = e.target.closest('button'); if (!b || playing || flight.on || story.on) return; audio.start(); ctl.title = false; size(); story.start(b.dataset.k); };
   if (!window.__manual) requestAnimationFrame(t => { last = t; loop(t); });
-  window.sandwake = { flight, get run() { return run; }, view, ctl, tick, begin, key, once, T }; // handy in the console
+  window.sandwake = { flight, story, get run() { return run; }, view, ctl, tick, begin, key, once, T }; // handy in the console
 }
 setTimeout(boot, 30);

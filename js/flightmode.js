@@ -26,8 +26,8 @@ const FTKEYS = 'Left stick climbs, dives and steers. Tuck for speed, and push th
 const ease = x => smooth(0, 1, x);
 
 export class FlightMode {
-  constructor(view, { world, idle, done }) {
-    this.view = view; this.hooks = { world, idle, done }; this.on = false; this.fv = new FlightView(view); document.body.insertAdjacentHTML('beforeend', HTML); this.key = {}; this.once = {}; this.stick = { x: 0, y: 0, id: null }; this.input(); this.touch = matchMedia('(pointer:coarse)').matches; save.fly ||= { runs: 0, best: 0, goals: {}, seen: false }; save.fly.learn ||= {};
+  constructor(view, { world, idle, done, storm, crash }) {
+    this.view = view; this.hooks = { world, idle, done, storm, crash }; this.on = false; this.fv = new FlightView(view); document.body.insertAdjacentHTML('beforeend', HTML); this.key = {}; this.once = {}; this.stick = { x: 0, y: 0, id: null }; this.input(); this.touch = matchMedia('(pointer:coarse)').matches; save.fly ||= { runs: 0, best: 0, goals: {}, seen: false }; save.fly.learn ||= {};
   }
   // cargo: spice from the run just finished, or 0 for a paid contract
   start({ cargo = 0, quick = false } = {}) {
@@ -104,6 +104,9 @@ export class FlightMode {
   }
   finish() {
     const r = this.f.result(), had = this.haul, S = save.fly; this.stage = 'end'; sound.stop(); let pay;
+    if (r.home && this.hooks.storm?.()) { // the first time, the storm wins: nothing is sold, and the story takes over (crossing.js)
+      S.runs++; goals.filter(g => g.id !== 'cargo' && g.done(r)).forEach(g => S.goals[g.id] = 1); store(); this.haul = 0; this.fv.leave(); this.on = false; body.classList.remove('fly', 'fended', 'cine', 'touch'); this.white(0); this.hooks.crash(); return;
+    }
     // The haul is already banked. Selling it beyond the storm doubles it; losing the craft loses most of it.
     if (r.home) pay = r.cargo; else pay = had ? -Math.min(save.bank, Math.round(had * 0.5)) : 0; save.bank += pay; S.runs++; const best = r.home && r.cargo > S.best; if (r.home) S.best = Math.max(S.best, r.cargo); const fresh = goals.filter(g => !S.goals[g.id] && g.done(r)).map(g => g.id); fresh.forEach(i => S.goals[i] = 1); store();
     $('feT').textContent = r.home ? 'Through the storm' : 'Shot down'; $('feS').textContent = r.home ? `You sold ${r.cargo} spice.${best && S.runs > 1 ? ' Your best delivery yet.' : ''}` : `You made it ${Math.round(r.far * 100)}% of the way.${pay ? ` Half the haul burned: ${-pay} spice.` : ''}`;
