@@ -1,0 +1,42 @@
+// Hundreds of small soldiers, one draw call per kind. Limbs swing on the GPU; positions come from the rules.
+import * as THREE from 'three';
+import { V, C, clamp, lerp, wire, std, surface, join } from '../gl.js';
+const TAU = Math.PI * 2;
+// limb: 0 body, 1 and 2 legs, 3 left arm, 4 right arm. tone: 0 cloth, 1 leather or armour, 2 steel, 3 skin, 4 light, 5 sash
+const part = (nu, nv, f, limb, tone) => { const g = surface(nu, nv, f, { limb: () => limb, tone: () => tone }); g.deleteAttribute('uv'); return g; };
+// Rings from bottom to top: [y, half width, half depth, x, z]
+const loft = (rings, nu, limb, tone, fold = 0) => part(nu, (rings.length - 1) * 3, (u, v) => { const q = v * (rings.length - 1), i = Math.min(rings.length - 2, q | 0), t = q - i, s = t * t * (3 - 2 * t), [y, w, d, x = 0, z = 0] = rings[i].map((a, k) => lerp(a, rings[i + 1][k] ?? 0, k ? s : t)), a = -u * TAU, r = 1 + fold * (1 - v) * (Math.sin(a * 6) + 0.4 * Math.sin(a * 11 + 1)); return [x + Math.cos(a) * w * r, y, z + Math.sin(a) * d * r]; }, limb, tone);
+const ball = (x, y, z, r, limb, tone, sx = 1, sy = 1, sz = 1) => part(12, 8, (u, v) => { const a = -u * TAU, e = (v - 0.5) * Math.PI; return [x + Math.cos(a) * Math.cos(e) * r * sx, y + Math.sin(e) * r * sy, z + Math.sin(a) * Math.cos(e) * r * sz]; }, limb, tone);
+const bar = (a, b, r0, r1, limb, tone, n = 6) => { const d = b.clone().sub(a), up = Math.abs(d.clone().normalize().y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0), s = V(0, 0, 0).crossVectors(d, up).normalize(), c = V(0, 0, 0).crossVectors(s, d).normalize(); return part(n, 2, (u, v) => { const q = -u * TAU, r = lerp(r0, r1, v); return a.clone().addScaledVector(d, v).addScaledVector(s, Math.cos(q) * r).addScaledVector(c, Math.sin(q) * r).toArray(); }, limb, tone); };
+function fighter() {
+  const L = [loft([[0.62, 0.3, 0.25], [0.95, 0.22, 0.18], [1.12, 0.19, 0.15], [1.4, 0.24, 0.16], [1.53, 0.12, 0.1]], 20, 0, 0, 0.09), loft([[0.98, 0.215, 0.175], [1.1, 0.205, 0.165]], 16, 0, 5), loft([[0.7, 0.34, 0.1, 0, -0.2], [1.2, 0.27, 0.09, 0, -0.15], [1.5, 0.2, 0.09, 0, -0.06]], 14, 0, 0, 0.08), ball(0, 1.68, -0.01, 0.145, 0, 0, 1, 1.18, 1.1), ball(0, 1.67, 0.06, 0.105, 0, 3, 0.95, 1.05, 0.95), loft([[1.52, 0.16, 0.14], [1.62, 0.13, 0.13, 0, 0.03]], 14, 0, 5)];
+  for (const [k, s] of [[1, -1], [2, 1]]) L.push(loft([[0.0, 0.065, 0.13, s * 0.1, 0.03], [0.09, 0.055, 0.075, s * 0.1], [0.4, 0.07, 0.075, s * 0.1], [0.86, 0.095, 0.1, s * 0.1]], 10, k, 1));
+  for (const [k, s] of [[3, 1], [4, -1]]) L.push(bar(V(s * 0.24, 1.44, 0), V(s * 0.29, 1.17, 0.03), 0.075, 0.062, k, 0, 8), bar(V(s * 0.29, 1.17, 0.03), V(s * 0.27, 0.95, 0.15), 0.062, 0.045, k, 0, 8), ball(s * 0.27, 0.93, 0.17, 0.045, k, 3));
+  L.push(part(4, 6, (u, v) => { const a = -u * TAU, w = 0.034 * (1 - v ** 2.5); return [-0.27 + Math.cos(a) * w * 0.3, 0.93 + Math.sin(a) * w + 0.07 * v * v, 0.2 + v * 0.42]; }, 4, 6)); return join(L);
+}
+function trooper(big) {
+  const L = [loft([[0.8, 0.2, 0.16], [1.0, 0.23, 0.18], [1.3, 0.31, 0.22], [1.48, 0.28, 0.2], [1.56, 0.12, 0.12]], 16, 0, 1), loft([[0.88, 0.25, 0.2], [0.97, 0.25, 0.2]], 14, 0, 2), ball(0, 1.73, 0, 0.165, 0, 1, 1, 1.12, 1.12), part(8, 2, (u, v) => { const a = 0.6 + u * 1.94; return [Math.cos(a) * 0.176, 1.7 + v * 0.045, Math.sin(a) * 0.195]; }, 0, 4), loft([[1.05, 0.17, 0.1, 0, -0.26], [1.45, 0.17, 0.1, 0, -0.26]], 10, 0, 2), ball(0.33, 1.46, 0, 0.14, 0, 5, 1.1, 0.75, 1.15), ball(-0.33, 1.46, 0, 0.14, 0, 5, 1.1, 0.75, 1.15)];
+  for (const [k, s] of [[1, -1], [2, 1]]) L.push(loft([[0, 0.085, 0.16, s * 0.13, 0.04], [0.12, 0.08, 0.1, s * 0.13], [0.42, 0.085, 0.095, s * 0.13], [0.5, 0.1, 0.12, s * 0.13, 0.02], [0.88, 0.115, 0.12, s * 0.12]], 10, k, 1));
+  for (const [k, s] of [[3, 1], [4, -1]]) L.push(bar(V(s * 0.32, 1.44, 0), V(s * 0.36, 1.16, 0.04), 0.085, 0.075, k, 1, 8), bar(V(s * 0.36, 1.16, 0.04), V(s * 0.24, 1.0, 0.24), 0.075, 0.055, k, 2, 8), ball(s * 0.22, 0.99, 0.26, 0.055, k, 1));
+  if (big) L.push(bar(V(-0.24, 0.99, 0.1), V(-0.24, 1.02, 1.0), 0.035, 0.035, 4, 2), part(8, 4, (u, v) => { const a = -u * TAU, w = 0.16 * Math.sin(0.4 + v * 2.5); return [-0.24 + Math.cos(a) * w * 0.4, 1.02 + Math.sin(a) * w * 1.6, 0.8 + v * 0.4]; }, 4, 2)); else L.push(bar(V(-0.2, 1.02, 0.02), V(-0.2, 1.05, 0.95), 0.045, 0.028, 4, 2), bar(V(-0.2, 0.93, 0.3), V(-0.2, 1.03, 0.32), 0.03, 0.03, 4, 1)); return join(L);
+}
+const PALETTE = { clan: [[.27, .2, .135], [.1, .07, .05], [.4, .38, .35], [.3, .17, .1]], karth: [[.03, .028, .032], [.035, .03, .034], [.11, .1, .1], [.1, .02, .02]] };
+export class Army {
+  // kind: 'clan' | 'karth' | 'brute'
+  constructor(scene, kind, max) {
+    const clan = kind === 'clan', geo = clan ? fighter() : trooper(kind === 'brute'), pal = PALETTE[clan ? 'clan' : 'karth'].map(c => `vec3(${c.map(x => x.toFixed(3)).join(',')})`); this.kind = kind; this.max = max; this.pose = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.pose.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('pose', this.pose);
+    // pose: walk phase, stride, arm raised, hit flash
+    const vp = 'attribute float limb,tone; attribute vec4 pose; varying vec3 vO,vTint; varying float vT,vH,vLift; uniform float uLift; mat2 rt(float a){ return mat2(cos(a),sin(a),-sin(a),cos(a)); } float ang(){ float s=sin(pose.x)*pose.y; return limb<.5?0.:limb<1.5?s*.75:limb<2.5?-s*.75:limb<3.5?s*.55' + (clan ? '' : '-.25') + ':-s*.55*(1.-pose.z)' + (kind === 'karth' ? '' : '-2.3*pose.z') + '; } vec2 piv(){ return limb<2.5?vec2(.88,0.):vec2(1.44,0.); }';
+    const mat = wire(std(0xffffff, 0.92, 0), { land: true, vpars: vp, uniforms: { uLift: this.lift = { value: 0 } }, fpars: 'varying vec3 vO,vTint; varying float vT,vH,vLift;', normal: 'vec3 objectNormal=normal; { float a=ang(); objectNormal.yz=rt(-a)*objectNormal.yz; }', vertex: 'vec3 transformed=position; { float a=ang(); if(limb>.5){ transformed.yz-=piv(); transformed.yz=rt(-a)*transformed.yz; transformed.yz+=piv(); } transformed.y+=abs(cos(pose.x))*.06*pose.y; transformed.z+=.16*pose.y*step(limb,.5)*max(0.,position.y-.9); } vO=position; vT=tone; vH=pose.w; vLift=uLift; vTint=vec3(1.);\n#ifdef USE_INSTANCING_COLOR\n vTint=instanceColor;\n#endif',
+      surf: `vec4 g=tri(tGrain,vO,normalize(cross(dFdx(vO),dFdy(vO))+1e-6),1.4); wn=normalize(wn+g.xyz*.2); vec3 c=vT<.5?${pal[0]}*vTint:vT<1.5?${pal[1]}:vT<2.5?${pal[2]}:vT<3.5?${pal[3]}:vT<4.5?vec3(.1,.01,.01):vT<5.5?${clan ? 'vec3(.34,.08,.045)*(.4+.6*vTint)' : 'vec3(.17,.022,.018)'}:vec3(.75,.68,.55); diffuseColor.rgb=c*(.65+.55*g.w); if(vT>1.5&&vT<2.5||vT>5.5){ roughnessFactor=.38; metalnessFactor=${clan ? '.1' : '.7'}; } ${clan ? 'if(vT>2.5&&vT<3.5&&vO.z>.09){ vec2 e=vec2(abs(vO.x)-.04,vO.y-1.7); if(length(e)<.017) glow=vec3(.03,.6,.56); }' : 'if(vT>.5&&vT<1.5) roughnessFactor=.45; if(vT>3.5&&vT<4.5) glow=vec3(3.,.16,.06);'} glow+=vec3(.9,.25,.1)*vH+${clan ? 'c*.42' : '(vT>4.5&&vT<5.5?vec3(.9,.05,.03):vec3(.035,.03,.045))'}*vLift; cav=mix(.45,1.,smoothstep(0.,.9,vO.y)); { float sand=smoothstep(.55,.0,vO.y)*.6; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.26,.15),sand*g.w); }` });
+    const m = this.mesh = new THREE.InstancedMesh(geo, mat, max); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, C(1, 1, 1)); scene.add(m); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.m = new THREE.Matrix4(); this.p = V(0, 0, 0); this.s = V(1, 1, 1); this.c = C(1, 1, 1); this.n = 0;
+  }
+  begin() { this.n = 0; }
+  // tip: 0 upright, 1 lying down. up: metres above y while thrown
+  put(x, y, z, face, { phase = 0, stride = 0, raise = 0, hit = 0, tip = 0, roll = 0, scale = 1, tint = 1, col = null } = {}) {
+    if (this.n >= this.max) return; const i = this.n++; this.e.set(-1.52 * tip, face, roll); this.q.setFromEuler(this.e); this.s.setScalar(scale); this.m.compose(this.p.set(x, y + tip * 0.14, z), this.q, this.s); this.mesh.setMatrixAt(i, this.m); this.pose.setXYZW(i, phase, stride, raise, hit); if (col) this.c.set(col).multiplyScalar(2).lerp(WHITE, 0.45).multiplyScalar(tint); else this.c.setScalar(tint); this.mesh.setColorAt(i, this.c);
+  }
+  end() { const m = this.mesh; m.count = this.n; m.instanceMatrix.needsUpdate = this.pose.needsUpdate = m.instanceColor.needsUpdate = true; }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
+}
+const WHITE = C(1, 1, 1);

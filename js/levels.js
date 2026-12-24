@@ -31,6 +31,10 @@ import { U } from './gl.js';
 
 const LOAD = {
   4: () => import('./duel/index.js'),
+  5: () => import('./trust/index.js'),
+  6: () => import('./ride/six.js'),
+  7: () => import('./ride/seven.js'),
+  8: () => import('./clans/index.js'),
 };
 export const built = id => id <= 3 || !!LOAD[id];
 
