@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sandwake worm chase</title>
+<meta name="claude:search" content="Sandwake, a 3D browser survival game. On foot in a dusk desert, the player drills glowing spice while a giant sandworm hunts by vibration, then carries the haul back to camp. Third-person low-poly dunes, a seismograph and compass, upgrades, goals that rebuild a flyer, and a new desert each day. Also: worm chase, stealth, extraction run, desert planet game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
+</head>
+<body class="title">
+<canvas id="world" aria-label="The desert"></canvas>
+<div id="fade"></div>
+
+<div id="hud">
+  <div id="haul"><b id="spice">0</b><span id="cap">of 120 spice</span><i><u id="bar"></u></i><em id="greed"></em></div>
+  <canvas id="compass" aria-hidden="true"></canvas>
+  <div id="corner"><span id="sun"></span><button id="muteBtn" type="button">Sound on</button><button id="pauseBtn" type="button">Pause</button></div>
+  <div id="toast" role="status"></div>
+  <div id="low">
+    <p id="prompt"></p>
+    <div id="seis"><canvas id="trace" aria-hidden="true"></canvas><span id="mood">All quiet</span></div>
+    <div id="kit"><span id="leapK"><kbd>Space</kbd> Leap</span><span id="knockK"><kbd>Q</kbd> Knocker <b id="knocks">1</b></span></div>
+  </div>
+  <div id="stick"><i></i></div>
+  <div id="pads"><button id="tKnock" type="button">Knocker</button><button id="tLeap" type="button">Leap</button><button id="tDrill" type="button">Drill</button></div>
+</div>
+
+<main id="camp">
+  <div id="head"><h1 id="big">Sandwake</h1><p id="sub">Drill spice. Stay quiet. Get home before the worm finds you.</p></div>
+  <div id="sum"></div>
+  <p id="wait">Raising the dunes…</p>
+  <button id="go" type="button" hidden>Enter the desert</button>
+  <p id="keys"></p>
+  <section><h2 id="msName"></h2><p id="msNote"></p><ul id="goals"></ul></section>
+  <section><h2>Upgrades <span id="bank"></span></h2><div id="shop"></div></section>
+  <p id="daily"></p>
+</main>
+
+<div id="pause" hidden><div><h2>Paused</h2><p id="pauseKeys"></p><button id="resume" type="button">Keep going</button><button id="quit" type="button">Abandon run</button></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
