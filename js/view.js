@@ -6,6 +6,8 @@ import { Post } from './post.js';
 import { Land } from './land.js';
 import { Worm } from './worm.js';
 import { Dust } from './dust.js';
+import { loadStone } from './stone.js';
+import { loadCamp, furnish } from './camp.js';
 import { Player, Camp, pegs } from './props.js';
 import { ClanLand } from './clan.js';
 import { Flyer, loadFlyer } from './flyer.js';
@@ -16,7 +18,7 @@ export class View {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NoToneMapping;
     this.ratio = Math.min(devicePixelRatio || 1, low ? 1.25 : 1.5); this.slow = 0; loadTextures(low ? 4 : 8); this.ready = loadFlyer(low); this.craft = new Flyer(true);
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.3, 1600);
-    this.sky = new Sky(this.scene, r, low); this.sun = this.sky.sun; this.post = new Post(r, low); this.land = new Land(this, low); this.player = new Player(this.scene, low); this.worm = new Worm(this.scene, low); this.dust = new Dust(this.scene, low, calm); this.pegs = pegs(this.scene); this.ready = Promise.all([this.ready, this.worm.ready, this.player.ready]);
+    this.sky = new Sky(this.scene, r, low); this.sun = this.sky.sun; this.post = new Post(r, low); this.land = new Land(this, low); this.player = new Player(this.scene, low); this.worm = new Worm(this.scene, low); this.dust = new Dust(this.scene, low, calm); this.pegs = pegs(this.scene); this.ready = Promise.all([this.ready, this.worm.ready, this.player.ready, loadStone(low), loadCamp(low).then(() => { if (this.camp instanceof Camp) furnish(this.camp, this.world, this.group); })]);
     this.shake = 0; this.camPos = V(0, 20, 30); this.look = V(0, 2, 0); this.world = null; this.fov = 60;
   }
   setWorld(W) {
