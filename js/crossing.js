@@ -12,7 +12,7 @@ import * as engine from './flightaudio.js';
 import * as snd from './storysound.js';
 const $ = id => document.getElementById(id), body = document.body, ease = x => smooth(0, 1, x), rnd = () => Math.random() - 0.5, R = Math.random, PI = Math.PI;
 const HTML = `<div id="sto"><i class="lid"></i><i class="lid"></i><div id="sblack"></div><i class="bar"></i><i class="bar"></i><p id="ssub"></p><p id="sask"></p><div id="scard"><small></small><b></b></div><button id="sskip" type="button">Skip</button></div>
-  <div id="send" hidden><div><h2 id="seT"></h2><p id="seS"></p><div id="seN"></div><button id="snext" type="button"></button><button id="scamp" type="button">Back to camp</button></div></div>`;
+  <div id="send" hidden><div><h2 id="seT"></h2><p id="seS"></p><div id="seN"></div><button id="snext" type="button"></button><button id="scamp" type="button">Home screen</button></div></div>`;
 
 // [time, speaker, line, seconds]
 const CRASH = [[0.9, 'Maren', 'They’re turning back.', 2], [3.2, 'Maren', 'Nobody follows us into this. We did it!', 2.7], [6.4, 'Maren', 'Is that the storm, or the sky?', 2.4], [9.9, 'Maren', 'Sand in the intakes. She’s choking.', 1.7], [12, 'Maren', 'Right engine’s out!', 1.7], [14.3, 'Maren', 'Left one too. We’re falling.', 1.7], [16.8, 'Maren', 'The wing! Hold her level!', 2.6], [21.4, 'Maren', 'Level. Keep her level!', 2.2], [26, 'Maren', 'Brace!', 1.6]];
@@ -26,11 +26,6 @@ export class Story {
   }
   get due() { return !save.walk.crashed; }
 
-  // ---------- the menu on the camp screen ----------
-  menu() {
-    const s = save.walk, seen = save.fly?.goals?.reach, items = []; if (s.crashed) items.push(['walk', s.walked ? 'Walk it again' : 'The long walk', s.walked ? `Best crossing: ${this.clock(s.time)}` : 'Lost in the deep desert. Find shelter']); if (s.crashed || seen) items.push(['crash', s.crashed ? 'Watch the crash again' : 'Into the storm', s.crashed ? 'The storm, the fall and the worm' : 'You reached it. See what it does to you']); if (s.walked) items.push(['found', 'Meet the clan again', 'The end of the walk']);
-    $('storyNote').textContent = s.walked ? 'Next: the duel.' : s.crashed ? 'You are not home yet.' : seen ? '' : 'Reach the storm in the ornithopter to go on.'; $('storyList').innerHTML = items.map(([k, a, b], i) => `<button type="button" data-k="${k}" class="${!s.walked && i === 0 ? 'hot' : ''}">${a}<small>${b}</small></button>`).join('');
-  }
   clock(t) { return `${t / 60 | 0}:${String(Math.round(t % 60)).padStart(2, '0')}`; }
 
   // ---------- starting and leaving ----------

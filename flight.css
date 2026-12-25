@@ -37,3 +37,19 @@
 .fly.touch #fpads{grid-template-columns:auto auto}.touch #fpads button{width:80px}#fpads #ftF{background:var(--ink);color:var(--plum)}
 @media(max-width:760px){.touch #fwarn{bottom:auto;top:320px}}
 @media(max-height:480px){.fly.touch #fpads{grid-template-columns:repeat(3,auto)}.touch #fpads button{width:74px;height:52px}#fpads #ftB{grid-column:auto;width:74px;height:52px;font-size:16px}}
+/* races */
+#races{position:fixed;inset:0;overflow-y:auto;background:#2a1028;padding:clamp(18px,4vh,44px) 20px;-webkit-user-select:none;user-select:none}#races>div{width:min(1060px,100%);margin:0 auto;display:grid;gap:22px}
+#races h2{font-size:clamp(30px,4.4vw,44px);line-height:1.1}#races header p{margin-top:8px;font-size:18px;color:var(--dim);max-width:60ch}
+#raceList{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}#raceList button{width:100%;display:grid;gap:6px;text-align:left;padding:16px;background:var(--plum2);border-radius:10px;line-height:1.3}#raceList button:hover:enabled{background:#5c2550}#raceList button:disabled{opacity:.62;cursor:default}
+#raceList b{font:400 21px/1.2 "Dela Gothic One","Arial Black",sans-serif}#raceList span{color:var(--dim);min-height:2.6em}#raceList small{font-size:16px;min-height:1.4em}#raceList em{font-style:normal;font-weight:700;margin-right:8px}
+#raceList svg{width:100%;height:52px;border-radius:5px;background:#1d0a1b}#raceList .g{fill:#a8674a}#raceList .s{fill:#8a5a34;opacity:.55}#raceList .a{fill:none;stroke:var(--ink);stroke-width:2.5}#raceList .w{fill:none;stroke:#d99a72;stroke-width:6;stroke-linecap:round}#raceList .b{fill:none;stroke:#cfe0ff;stroke-width:2.5}#raceList .r{fill:var(--red)}
+.m0{color:var(--dim)}.m1{color:#e0965c}.m2{color:#d5dbe6}.m3{color:#ffd84d}
+#perkKey h3{margin:0 0 10px;font-size:18px}#perkKey ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 18px}#perkKey li{display:flex;gap:12px;align-items:center;line-height:1.25;color:var(--dim)}#perkKey img{width:44px;height:44px;flex:none}#perkKey b{display:block;color:var(--ink)}#raceBack{justify-self:start;min-width:140px}
+.fended #world{pointer-events:none}#feG .row{grid-template-columns:1fr auto}#feG .row::before{display:none}#feG .row b{font-weight:700}#fnext{background:var(--spice);color:#07302f;font-weight:700;font-size:20px;min-height:54px}
+#fend .m1,#fend .m2,#fend .m3{color:var(--c,currentColor)}#feN b.m0{color:var(--ink)}#feN b.m1{color:#e0965c}#feN b.m2{color:#d5dbe6}#feN b.m3{color:#ffd84d}
+.race #fleft{width:230px}.race #fspice{color:var(--ink);font-variant-numeric:tabular-nums}.race #fdist{font-variant-numeric:tabular-nums}#fhullT b{margin-left:12px;font-size:26px;line-height:1;color:#ffd84d}
+#fpts{position:absolute;left:58%;top:42%;display:grid;gap:2px;justify-items:start}#fpts b{font-size:21px;line-height:1.1;color:#ffd84d;animation:pts 1.1s ease-out forwards}#fpts .big{font-size:32px}@keyframes pts{0%{opacity:0;transform:translateY(12px)}15%{opacity:1}70%{opacity:1}to{opacity:0;transform:translateY(-22px)}}
+#fperks{position:absolute;left:20px;top:112px;display:grid;gap:7px;width:150px}#fperks span{font-size:15px;line-height:1.2;color:var(--c)}#fperks i{display:block;height:5px;border-radius:3px;background:#2a1028a0;overflow:hidden;margin-top:2px}#fperks u{background:var(--c)}
+@media(max-width:760px){.race #fleft{width:150px}.race #fway{width:auto;left:auto;right:16px;transform:none;top:70px;text-align:right}.race #fway i{display:none}#fperks{left:auto;right:16px;top:112px;width:120px;text-align:right}#fpts{left:62%;top:38%}#raceList{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#fpts b{animation-timing-function:step-end}}
+@media(max-width:760px){.race #ftoast{top:285px;font-size:20px}#feN b{font-size:23px}}

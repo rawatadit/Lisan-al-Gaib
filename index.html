@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sandwake worm chase</title>
-<meta name="claude:search" content="Sandwake, a 3D browser survival game. On foot in a dusk desert, the player drills glowing spice while a giant sandworm hunts by vibration, then carries the haul back to camp. Third-person realistic dunes at golden hour, a minimap, seismograph and compass, upgrades, an ornithopter chase past raiders into a storm, a first-person crash, a night walk across open sand, a knife duel in a desert clan’s ring, and a new desert each day. Also: worm chase, stealth, extraction run, desert planet game.">
+<meta name="claude:search" content="Sandwake, a 3D browser survival game with a nine-level campaign and parts to play alone: ornithopter races, a worm ride, a knife duel and a daily spice run. On foot in a dusk desert, the player drills glowing spice while a giant sandworm hunts by vibration, then carries the haul back to camp. Realistic dunes at golden hour. The home screen shows campaign progress. Also: worm chase, stealth, extraction run, desert planet game.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
@@ -11,9 +11,11 @@
 <link rel="stylesheet" href="flight.css">
 <link rel="stylesheet" href="crossing.css">
 <link rel="stylesheet" href="saga.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="board.css">
 <script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
 </head>
-<body class="title">
+<body class="title home">
 <canvas id="world" aria-label="The desert"></canvas>
 <div id="fade"></div>
 
@@ -35,15 +37,16 @@
   <div id="pads"><button id="tKnock" type="button">Knocker</button><button id="tLeap" type="button">Leap</button><button id="tDrill" type="button">Drill</button></div>
 </div>
 
+<main id="home"></main>
+<div id="chapters" role="dialog" aria-modal="true" aria-label="All levels" hidden><div><header><h2>All levels</h2><button class="shut" type="button">Close</button></header><section id="saga"></section></div></div>
+
 <main id="camp">
-  <div id="head"><h1 id="big">Sandwake</h1><p id="sub">Drill spice. Stay quiet. Get home before the worm finds you.</p></div>
+  <button id="toHome" type="button">Home screen</button>
+  <div id="head"><h1 id="big">Spice run</h1><p id="sub">Drill spice. Stay quiet. Get home before the worm finds you.</p></div>
   <div id="sum"></div>
-  <p id="wait">Raising the dunes…</p>
-  <button id="go" type="button" hidden>Enter the desert</button>
-  <button id="flyBtn" type="button" hidden></button>
+  <button id="go" type="button">Enter the desert</button>
+  <button id="flyBtn" type="button"></button>
   <p id="keys"></p>
-  <section id="saga"></section>
-  <section id="storyBox"><h2>Story</h2><p id="storyNote"></p><div id="storyList"></div></section>
   <section><h2 id="msName"></h2><p id="msNote"></p><ul id="goals"></ul></section>
   <section><h2 id="ms2"></h2><ul id="goals2"></ul></section>
   <section><h2>Upgrades <span id="bank"></span></h2><div id="shop"></div></section>

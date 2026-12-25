@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { U, AIR, NOISE, V, clamp, lerp, smooth, wire, std, surface, noise3 } from './gl.js';
 import { LIFT, SAND, FP } from './land.js';
-import { CUT, WIDE, Z0, NX, NZ, ZONES as Z } from './course.js';
+import { CUT, WIDE, Z0, NX, NZ, ZONES } from './course.js';
 import { F } from './config.js';
 import { Raider, rocket } from './craft.js';
 import { Flyer } from './flyer.js';
+import { RaceView } from './raceview.js';
 const rnd = () => Math.random() - 0.5, DAY = 0.5, STEP = 50;
 
 export class FlightView {
@@ -36,13 +37,16 @@ export class FlightView {
 
   // ---------- terrain, a slice per frame ----------
   load(course) {
-    if (this.course === course) return; this.course = course; this.done = false; this.queue = null; for (const c of this.ground.children) c.geometry?.dispose(); this.ground.clear(); this.chunks = [];
+    if (this.course === course) return; this.course = course; this.Z = course.Z || ZONES; this.day = course.plan?.day ?? DAY; this.done = false; this.queue = null; for (const c of this.ground.children) c.geometry?.dispose(); this.ground.clear(); this.chunks = [];
   }
+  // Races build their extra objects the first time one is flown.
+  racing() { this.race ||= new RaceView(this.group, this.dust); }
+  bolt3(x, y, z) { this.race?.strike(x, y, z, this.v.cam); this.flash = 0.8; this.spark.position.set(x, y + 6, z); this.bolt = 1; }
   work(ms) { // returns 0..1
     if (this.done) return 1; const end = performance.now() + ms, c = this.course;
     while (performance.now() < end) {
       if (!c.ready) { c.build(12); continue; }
-      if (!this.queue) { this.queue = []; const el = lerp(0.36, -0.07, DAY / 1.02); this.sunDir = V(0.97, 0, 0.24).normalize().multiplyScalar(Math.cos(el)); this.sunDir.y = Math.sin(el); for (let j = 0; j < NZ - 1; j += STEP) for (let i = 0; i < NX - 1; i += STEP) this.queue.push([i, j]); for (let z = Z0; z < 7200; z += 832) this.queue.push([-1, z], [1, z]); this.total = this.queue.length; this.scenery(); }
+      if (!this.queue) { this.queue = []; const el = lerp(0.36, -0.07, this.day / 1.02); this.sunDir = V(0.97, 0, 0.24).normalize().multiplyScalar(Math.cos(el)); this.sunDir.y = Math.sin(el); for (let j = 0; j < NZ - 1; j += STEP) for (let i = 0; i < NX - 1; i += STEP) this.queue.push([i, j]); for (let z = Z0; z < 7200; z += 832) this.queue.push([-1, z], [1, z]); this.total = this.queue.length; this.scenery(); }
       const q = this.queue.shift(); if (!q) { this.done = true; return 1; } if (Math.abs(q[0]) === 1 && this.queue.length < 24) this.side(...q); else this.chunk(...q);
     }
     return !c.ready ? 0.3 : 0.3 + 0.7 * (1 - this.queue.length / this.total);
@@ -75,14 +79,14 @@ export class FlightView {
     const v = this.v; this.group.visible = true; v.group.visible = v.land.near.visible = v.land.steps.visible = v.player.man.visible = v.player.scarfMesh.visible = false; U.uShade.value = this.white; for (const c of v.land.u.uCrater.value) c.z = 0; v.pegs.forEach(p => p.visible = false); v.dust.life.fill(0); this.snap = true; this.t = 0; this.cine = null; this.shake = this.flash = 0; this.dead = 0;
   }
   leave() { const v = this.v; this.group.visible = false; v.group.visible = v.land.near.visible = v.land.steps.visible = true; U.uShade.value = v.land.shade.texture; U.uMist.value = 0.0037; v.dust.life.fill(0); v.land.clearSteps(); v.snap = true; v.shake = 0; v.cam.up.set(0, 1, 0); v.pegs.forEach(p => p.visible = false); }
-  warm() { try { this.group.visible = true; this.v.group.visible = false; const done = this.v.r.compileAsync(this.group, this.v.cam, this.v.scene); done.catch(() => {}); } catch {} this.group.visible = false; this.v.group.visible = true; }
+  warm() { let done; try { this.group.visible = true; this.v.group.visible = false; done = this.v.r.compileAsync(this.group, this.v.cam, this.v.scene); done.catch(() => {}); } catch {} this.group.visible = false; this.v.group.visible = true; return done; }
 
   boom(x, y, z, big) { const d = this.dust, n = big ? 1 : 0.5, R = Math.random; this.flash = 1; this.spark.position.set(x, y + 2, z); for (let i = 0; i < 26 * n; i++) d.add(x + rnd() * 3, y + rnd() * 3, z + rnd() * 3, rnd() * 26, rnd() * 20 + 5, rnd() * 26, 3 + R() * 3, 0.5 + R() * 0.6, { grav: -3, grow: 1.6, op: 0.95, kind: 4, drag: 3 }); for (let i = 0; i < 24 * n; i++) d.add(x + rnd() * 4, y + rnd() * 4, z + rnd() * 4, rnd() * 16, 4 + R() * 12, rnd() * 16, 3.5 + R() * 4, 2 + R() * 2, { grav: -2, grow: 2.2, op: 0.7, kind: 3, drag: 1.6 }); for (let i = 0; i < 46 * n; i++) d.add(x, y, z, rnd() * 50, rnd() * 34 + 14, rnd() * 50, 0.3 + R() * 0.4, 1.4, { grav: 22, grow: 0, op: 1, kind: 4, drag: 0.4 }); }
 
   // ---------- one frame ----------
   frame(f, dt, opt = {}) {
-    const v = this.v, p = f.p, w = f.w, c = this.course, d = this.dust, R = Math.random; U.uTime.value += dt; this.t += dt; const t = U.uTime.value, storm = smooth(Z.storm - 500, Z.end + 40, p.z);
-    v.sky.set(DAY + 0.14 * smooth(Z.canyon, Z.end, p.z), V(p.x, c.height(p.x, p.z) + 6, p.z)); U.uMist.value = 0.0021 + 0.0085 * storm ** 2; if (storm > 0) { U.uLow.value.lerp(new THREE.Color(0.4, 0.215, 0.11), storm * 0.8); U.uTop.value.lerp(new THREE.Color(0.2, 0.115, 0.07), storm * 0.85); }
+    const v = this.v, p = f.p, w = f.w, c = this.course, d = this.dust, R = Math.random; U.uTime.value += dt; this.t += dt; const t = U.uTime.value, storm = Math.max(smooth(this.Z.storm - 500, this.Z.end + 40, p.z), (c.plan?.murk || 0) * smooth(300, 1500, p.z));
+    v.sky.set(this.day + 0.14 * smooth(this.Z.canyon, this.Z.end, p.z), V(p.x, c.height(p.x, p.z) + 6, p.z)); U.uMist.value = 0.0021 + 0.0085 * storm ** 2; if (storm > 0) { U.uLow.value.lerp(new THREE.Color(0.4, 0.215, 0.11), storm * 0.8); U.uTop.value.lerp(new THREE.Color(0.2, 0.115, 0.07), storm * 0.85); }
     if (storm > 0.25 && R() < dt * 0.55) this.bolt = 1; this.bolt = Math.max(0, this.bolt - dt * 4) * (R() < 0.12 ? 0.4 : 1);
 
     // Our craft
@@ -95,7 +99,7 @@ export class FlightView {
     if (!v.calm) for (let i = 0; i < (p.boosting ? 4 : 1) + storm * 5; i++) d.add(p.x + rnd() * 60, p.y + rnd() * 34, p.z + 40 + R() * 90, storm * 16, -1, storm * -20, 0.07 + storm * 0.05, 1.6, { grav: 0, grow: 0, op: 0.7, kind: 1, drag: 0 }); if (storm > 0.15 && !v.calm && R() < storm) d.add(p.x + rnd() * 120, p.y + rnd() * 40, p.z + 90 + R() * 80, 14, 0, -26, 16, 2.4, { grav: 0, grow: 0.6, op: 0.16 * storm, drag: 0 });
 
     // Raiders
-    this.raiders.forEach((o, i) => { const r = f.raiders[i]; o.group.visible = !!r; if (!r) return; o.group.position.set(r.x, r.y, r.z); o.group.rotation.set(-r.pitch, r.h, 0, 'YXZ'); o.body.rotation.z = r.bank; const fire = !!r.ring?.locked && r.ring.t < 0.8; o.frame(dt, fire || (opt.fire && i === 0), Math.sin(t * 60) > 0 ? 1 : -1); if (r.state === 'down' && r.how !== 'dive') { d.add(r.x, r.y, r.z, r.vx * 0.5, 1, r.vz * 0.5, 2, 1.6, { grav: -1, grow: 2, op: 0.7, kind: 3 }); d.add(r.x, r.y, r.z, r.vx * 0.7, 1, r.vz * 0.7, 1.8, 0.4, { grav: 0, grow: 1, op: 0.9, kind: 4 }); } });
+    this.raiders.forEach((o, i) => { const r = f.raiders[i]; o.group.visible = !!r; if (!r) return; o.group.position.set(r.x, r.y, r.z); o.group.rotation.set(-r.pitch, r.h, 0, 'YXZ'); o.body.rotation.z = r.bank; o.group.scale.setScalar(r.ace ? 1.5 : 1); const fire = !!r.ring?.locked && r.ring.t < 0.8; o.frame(dt, fire || (opt.fire && i === 0), Math.sin(t * 60) > 0 ? 1 : -1); if (r.state === 'down' && r.how !== 'dive') { d.add(r.x, r.y, r.z, r.vx * 0.5, 1, r.vz * 0.5, 2, 1.6, { grav: -1, grow: 2, op: 0.7, kind: 3 }); d.add(r.x, r.y, r.z, r.vx * 0.7, 1, r.vz * 0.7, 1.8, 0.4, { grav: 0, grow: 1, op: 0.9, kind: 4 }); } });
     const rs = f.raiders.filter(r => r.ring), cam = v.cam; this.rings.forEach((m, i) => { const r = rs[i]; m.visible = !!r; if (!r) return; const q = r.ring; m.position.set(q.x, q.y, p.z + 1); m.quaternion.copy(cam.quaternion); m.scale.setScalar(F.spread + F.hitRadius * 0.85); m.material.uniforms.lock.value = q.locked ? 1 : 0; m.material.uniforms.k.value = clamp(q.t / q.aim); });
     const mx = new THREE.Matrix4(), a = V(0, 0, 0), b = V(0, 0, 0), up = V(0, 1, 0), n0 = Math.min(90, f.rounds.length); for (let i = 0; i < n0; i++) { const s = f.rounds[i], u = s.t / F.flight; a.set(p.x + s.ox + 1.7 * s.side, p.y + s.oy - 0.5, p.z + s.oz); b.set(s.tx, s.ty, p.z); const e = b.clone().sub(a); a.addScaledVector(e, u); mx.lookAt(e, V(0, 0, 0), up); mx.setPosition(a); this.shots.setMatrixAt(i, mx); } this.shots.count = n0; this.shots.instanceMatrix.needsUpdate = true;
     this.rockets.forEach((o, i) => { const m = f.missiles[i]; o.visible = !!m; if (!m) return; o.position.set(m.x, m.y, m.z); o.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); o.scale.setScalar(m.own ? 1.15 : 1.5); const l = Math.hypot(m.vx, m.vy, m.vz) || 1; for (let j = 0; j < 4; j++) { const b = 1.6 + j * l * dt / 4; d.add(m.x - m.vx / l * b, m.y - m.vy / l * b, m.z - m.vz / l * b, rnd(), rnd() + 0.4, rnd(), 0.7, m.own ? 1.2 : 1.7, { grav: -0.2, grow: 2.2, op: 0.5, kind: m.own ? 0 : 3, drag: 1 }); } d.add(m.x, m.y, m.z, m.vx * 0.8, m.vy * 0.8, m.vz * 0.8, 0.8, 0.16, { grav: 0, grow: 0.5, op: 1, kind: 4, drag: 0 }); });
@@ -107,10 +111,11 @@ export class FlightView {
 
     // Worm and dust borrow the ground game's code
     const as = { w, t: f.t, state: 'play', p: { x: p.x, z: p.z, rock: true, soft: true, speed: 0, drilling: false } }; v.worm.frame(as, c, v.land); d.frame(as, c, dt, (x, z) => v.land.lift(x, z), false); for (const k of v.land.u.uCrater.value) if (k.z > 0) k.z = Math.min(1, k.z + dt * 1.6);
+    this.race?.frame(f, dt, t);
     this.flash = Math.max(0, this.flash - dt * 3.5); this.spark.intensity = this.flash * 9000;
 
     this.camera(f, dt, opt); const q = cam.position; for (const m of this.chunks) m.visible = m.zc > q.z - 1100 && m.zc < q.z + 1250; v.sky.dome.position.copy(q);
-    const real = Z.end + 160 - q.z, D = clamp(Math.abs(real), 60, 1050); this.storm.visible = real > -100; this.storm.position.set(q.x * 0.9, 0, q.z + D); this.storm.scale.setScalar(clamp(D / Math.max(real, 1) * 1.25, 0.36, 1)); const su = this.storm.material.uniforms; su.near.value = clamp(1 - real / 2200); su.bolt.value = this.bolt;
+    const real = this.Z.end + 160 - q.z, D = clamp(Math.abs(real), 60, 1050); this.storm.visible = real > -100; this.storm.position.set(q.x * 0.9, 0, q.z + D); this.storm.scale.setScalar(clamp(D / Math.max(real, 1) * 1.25, 0.36, 1)); const su = this.storm.material.uniforms; su.near.value = clamp(1 - real / 2200); su.bolt.value = this.bolt;
     if (v.mute) return; v.post.render(v.scene, cam, U.uSunDir.value, v.sky.exposure * (1 + this.bolt * 0.25 * storm + (opt.white || 0) * 3), U.uNight.value, t);
   }
   camera(f, dt, opt) {

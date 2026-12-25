@@ -10,6 +10,6 @@ const Q = new URLSearchParams(location.search); Storage.prototype.setItem = () =
 const { View } = await import('./js/view.js'), { Levels } = await import('./js/levels.js'), { story } = await import('./js/saga.js'), { makeWorld } = await import('./js/world.js');
 for (const k in story) if (k !== 'done' && k !== 'data' && k !== 'check') story[k] = k === 'spent' ? 0 : k === 'open' ? true : null; story.done = {}; story.data = {}; story.check = {}; Object.assign(story, JSON.parse(Q.get('story') || '{}'));
 const view = new View(document.getElementById('world'), false); view.setWorld(makeWorld('2026-01-01')); await view.ready; view.resize(innerWidth, innerHeight);
-const levels = new Levels(view, { play: id => console.log('level', id, 'is not a module'), camp: () => console.log('back to camp') }); await levels.play(+Q.get('level') || 4);
+const levels = new Levels(view, { play: id => console.log('level', id, 'is not a module'), home: () => console.log('left') }); await levels.play(+Q.get('level') || 4);
 let last = 0; const loop = t => { if (!window.halt) requestAnimationFrame(loop); const ms = t - last; last = t; if (ms > 0 && ms < 500) view.pace(ms); levels.tick(Math.min(0.05, ms / 1000)); }; window.dev = { levels, view, story }; if (!Q.has('manual')) requestAnimationFrame(loop);
 </script></body></html>

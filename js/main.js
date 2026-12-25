@@ -9,12 +9,15 @@ import { FlightMode } from './flightmode.js';
 import { Story } from './crossing.js';
 import { Levels } from './levels.js';
 import { SagaMenu } from './sagamenu.js';
+import { Home, MODES, keep } from './home.js';
 import * as saga from './saga.js';
 
 const $ = id => document.getElementById(id), body = document.body, canvas = $('world');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ms = MILESTONES[0], fly = MILESTONES[1];
-let flight, story, levels, menu, cargo = 0; // cargo: the haul waiting to be flown out
+let flight, story, levels, menu, home, board, cargo = 0; // cargo: the haul waiting to be flown out
+let from = 'home'; // the screen a flight goes back to: 'home' or 'camp'
+let solo = false; // flying outside the campaign, where the storm does not start the story
 let view, world, run, playing = false, paused = false, ended = 0, dusk = false, hintT = 0, touch = matchMedia('(pointer:coarse)').matches, attractT = 4;
 const ctl = { yaw: Math.PI, pitch: 0.34, title: true }, key = {}, once = {}; let lookIdle = 9;
 const stick = { x: 0, y: 0, id: null };
@@ -22,11 +25,25 @@ const stick = { x: 0, y: 0, id: null };
 const KEYS = '<kbd>W A S D</kbd> run &ensp;<kbd>Shift</kbd> soft-step &ensp;<kbd>E</kbd> drill, bank<br><kbd>Space</kbd> leap, hold to go further<br><kbd>Q</kbd> knocker decoy &ensp;Drag to look';
 const TKEYS = 'Left stick: push gently to soft-step, fully to run. Drag the right side to look. Hold Leap to go further.';
 
-// ---------- camp screen ----------
+// ---------- home screen ----------
+function showHome() {
+  body.classList.remove('play', 'danger'); body.classList.add('home'); ctl.title = true; playing = false; cargo = 0; home.draw(); $('home').scrollTop = 0; size(); if (home.ready) home.focus();
+}
+const free = () => home.ready && !(playing || flight.on || story.on || levels.on);
+function campaign() { if (!free()) return; from = 'home'; levels.play((saga.next() || saga.LEVELS.at(-1)).id); }
+function playMode(id) {
+  if (!free()) return; const m = MODES.find(m => m.id === id); from = 'home';
+  if (id === 'spice') { camp(); size(); $('go').focus({ preventScroll: true }); } else if (id === 'race') takeOff({ race: true }); else levels.play({ ride: 7, duel: 4 }[id], m);
+}
+// A part played by itself has ended. The campaign is not touched; only the record on its card.
+function finished(id, r) { if (id === 'ride') { if (r.data.harvesters) keep(id, { wrecked: r.data.harvesters, spared: r.data.crewsSpared }); } else keep(id, { secs: r.data.secs, hp: r.data.hp }); store(); }
+function takeOff(o) { audio.start(); if (world.name !== today()) loadWorld(); solo = !!o.race; ctl.title = false; size(); body.classList.add('play'); flight.start(o); if (o.race) return; $('fcamp').textContent = from === 'home' ? 'Home screen' : 'Back to camp'; $('fquit').textContent = from === 'home' ? 'Leave to the home screen' : 'Turn back to camp'; }
+
+// ---------- camp screen, between spice runs ----------
 function camp(res, fresh = []) {
-  body.classList.remove('play', 'danger'); ctl.title = true; playing = false;
+  body.classList.remove('play', 'danger', 'home'); ctl.title = true; playing = false;
   const goals = ms.goals, open = goals.filter(g => !save.goals[g.id]).length;
-  $('big').textContent = !res ? 'Sandwake' : res.home ? 'You made it home' : res.quit ? 'Run abandoned' : 'Swallowed';
+  $('big').textContent = !res ? 'Spice run' : res.home ? 'You made it home' : res.quit ? 'Run abandoned' : 'Swallowed';
   $('sub').textContent = !res ? 'Drill spice. Stay quiet. Get home before the worm finds you.' : res.home ? (res.dodged ? 'It came for you and went hungry.' : 'It never got close. You could have stayed longer.') : res.quit ? 'You left the haul in the sand.' : res.kept ? `A quarter of your haul washed up at camp. You were carrying ${res.haul}.` : 'It strikes where it last heard you. Move softly, then leap.';
   const next = UPGRADES.map(u => ({ u, c: COSTS[save.up[u.id] || 0] })).filter(o => o.c).sort((a, b) => a.c - b.c)[0];
   $('sum').innerHTML = !res ? '' : `<div><b>+${res.kept}</b>spice banked</div><div><b>${res.dodged}</b>strikes survived</div><div><b>×${res.greed.toFixed(1)}</b>best greed</div>` + (next ? `<div class="next">${save.bank >= next.c ? `You can afford ${next.u.name.toLowerCase()} now` : `${next.c - save.bank} more spice for ${next.u.name.toLowerCase()}`}<i><u style="width:${Math.min(100, 100 * save.bank / next.c)}%"></u></i></div>` : '');
@@ -35,7 +52,7 @@ function camp(res, fresh = []) {
   $('goals').innerHTML = goals.map(g => `<li class="${save.goals[g.id] ? 'done' : ''} ${fresh.includes(g.id) ? 'new' : ''}"><span>${g.text}</span><small>${g.part}</small></li>`).join('');
   cargo = res?.home ? res.haul : 0; const F2 = save.fly?.goals || {}; $('flyBtn').className = cargo ? 'hot' : ''; $('flyBtn').innerHTML = cargo ? `Fly it out<small>Sell ${cargo} spice beyond the storm for as much again</small>` : 'Fly a contract<small>Carry 60 spice through the storm. Raiders are out</small>';
   $('ms2').textContent = fly.name; $('goals2').innerHTML = fly.goals.map(g => `<li class="${F2[g.id] ? 'done' : ''}"><span>${g.text}</span></li>`).join('');
-  story?.menu(); menu?.draw(); shop(); const d = today(); $('daily').textContent = `Today’s desert is the same all day, so learn it. Best haul today: ${save.daily[d] || 0}. Best ever: ${save.best}.`;
+  shop(); const d = today(); $('daily').textContent = `Today’s desert is the same all day, so learn it. Best haul today: ${save.daily[d] || 0}. Best ever: ${save.best}.`;
   $('camp').scrollTop = 0;
 }
 function shop() {
@@ -48,13 +65,15 @@ $('shop').onclick = e => { const b = e.target.closest('button'); if (!b || b.dis
 function loadWorld() { const d = today(); world = makeWorld(d); view.setWorld(world); }
 function idle() { world.veins.forEach(v => v.amount = v.full); run = new Run(world, {}); view.hidePlayer = true; attractT = 3; }
 function begin() {
-  if (!view || playing || flight.on || story.on || levels.on) return; audio.start(); if (world.name !== today()) loadWorld();
+  if (!free()) return; audio.start(); if (world.name !== today()) loadWorld();
   world.veins.forEach(v => v.amount = v.full); run = new Run(world, save.up); view.hidePlayer = false; view.clearSteps(); view.snap = true;
   Object.assign(ctl, { title: false, pitch: 0.34 }); const v = world.veins[0]; ctl.yaw = Math.atan2(v.x, v.z + 1); // start facing the nearest spice
   run.p.x = Math.sin(ctl.yaw) * 11; run.p.z = Math.max(-2, Math.cos(ctl.yaw) * 11); run.p.face = ctl.yaw;
-  body.classList.add('play'); body.classList.toggle('touch', touch); playing = true; paused = false; ended = 0; dusk = false; hud.reset(); clear(); size(); canvas.focus();
+  body.classList.add('play'); body.classList.toggle('touch', touch); playing = true; paused = false; ended = 0; dusk = false; hud.reset(); clear(); size(); canvas.focus(); score('start');
   hud.toast(save.runs ? 'Bring back more than last time' : 'Blue shimmer on the horizon is spice', '', 3.5);
 }
+// The leaderboard listens for these (board.js).
+const score = (what, more) => dispatchEvent(new CustomEvent('sandwake:' + what, { detail: { mode: 'spice', course: 'daily', v: 1, day: world.name, ...more } }));
 // The long walk is played by this same loop with its own rules (walk.js); crossing.js does the rest.
 function playWalk(r, fresh) {
   run = r; view.hidePlayer = false; view.clearSteps(); view.snap = true; Object.assign(ctl, { title: false, pitch: 0.34, yaw: Math.PI }); body.classList.remove('story'); body.classList.add('play'); body.classList.toggle('touch', touch); playing = true; paused = false; ended = 0; dusk = true; hud.reset(); clear(); size(); canvas.focus(); $('tDrill').textContent = 'Break step'; $('fade').style.opacity = 0;
@@ -67,7 +86,7 @@ function finish(quit) {
   }
   const res = run.result(); if (quit) { res.quit = true; res.kept = 0; res.home = false; }
   save.bank += res.kept; save.runs++; const d = today(); if (res.home) { save.best = Math.max(save.best, res.haul); save.daily = { [d]: Math.max(save.daily[d] || 0, res.haul) }; save.taught = true; }
-  const fresh = quit ? [] : ms.goals.filter(g => !save.goals[g.id] && g.done(res)).map(g => g.id); fresh.forEach(id => save.goals[id] = 1); if (res.home && res.haul > 0) saga.harvested(res); store();
+  const fresh = quit ? [] : ms.goals.filter(g => !save.goals[g.id] && g.done(res)).map(g => g.id); fresh.forEach(id => save.goals[id] = 1); if (res.home && res.haul > 0) saga.harvested(res); store(); if (res.home && res.haul > 0) score('score', { score: res.haul, time: run.t, finished: true });
   idle(); view.snap = true; camp(res, fresh); size(); $('go').focus({ preventScroll: true }); $('fade').style.opacity = 0;
 }
 function pause(v) { if (!playing || ended) return; paused = v; $('pause').hidden = !v; $('pauseKeys').innerHTML = touch ? TKEYS : KEYS; clear(); if (v) $('resume').focus(); }
@@ -105,7 +124,7 @@ function prompt() {
   else if (!save.taught) {
     if (w.state === 'hunt') s = touch ? 'Push the stick gently to soft-step away' : 'Hold <kbd>Shift</kbd> to soft-step away';
     else if (p.haul > 25) s = 'Follow the house on the compass to get home';
-    else if (run.t < 25 && !p.vein) s = touch ? 'Run toward a blue diamond' : 'Run toward a blue diamond on the compass';
+    else if (run.t < 25 && !p.vein) s = touch ? 'Run toward a blue diamond' : 'Run with <kbd>W A S D</kbd> toward a blue diamond on the compass';
   }
   const el = $('prompt'); if (el.dataset.s !== s) { el.dataset.s = s; el.innerHTML = s; }
 }
@@ -131,8 +150,8 @@ canvas.addEventListener('pointermove', e => {
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stick').firstElementChild.style.transform = ''; } if (e.pointerId === lookId) lookId = null; });
 const hold = (id, on, off) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); on(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => off?.()); b.addEventListener('contextmenu', e => e.preventDefault()); };
 hold('tDrill', () => { key.use = true; once.tap = true; }, () => key.use = false); hold('tLeap', () => { once.leap = true; key.leap = true; }, () => key.leap = false); hold('tKnock', () => once.knock = true);
-$('go').onclick = begin; $('flyBtn').onclick = () => { if (!view || playing || flight.on || story.on || levels.on) return; audio.start(); if (world.name !== today()) loadWorld(); ctl.title = false; size(); body.classList.add('play'); flight.start({ cargo }); }; $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => { pause(false); canvas.focus(); }; $('quit').onclick = () => { paused = false; $('pause').hidden = true; finish(true); };
-function toggleMute() { save.mute = !save.mute; store(); audio.mute(save.mute); $('muteBtn').textContent = save.mute ? 'Sound off' : 'Sound on'; }
+$('go').onclick = begin; $('flyBtn').onclick = () => { if (!free()) return; from = 'camp'; takeOff({ cargo }); }; $('toHome').onclick = () => free() && showHome(); $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => { pause(false); canvas.focus(); }; $('quit').onclick = () => { paused = false; $('pause').hidden = true; finish(true); };
+function toggleMute() { save.mute = !save.mute; store(); audio.mute(save.mute); $('muteBtn').textContent = save.mute ? 'Sound off' : 'Sound on'; return save.mute; }
 $('muteBtn').onclick = () => { toggleMute(); $('muteBtn').blur(); }; audio.mute(save.mute); if (save.mute) $('muteBtn').textContent = 'Sound off';
 
 function input(dt) {
@@ -146,7 +165,7 @@ function input(dt) {
 
 // ---------- loop ----------
 let last = 0; const none = { mx: 0, mz: 0 }; let stepD = 0;
-function size() { const w = innerWidth, h = innerHeight; view?.resize(w, h, ctl.title && w > 760 ? Math.min(400, w * 0.42) / 2 : 0, ctl.title && w <= 760 ? h * 0.27 : 0); }
+function size() { const w = innerWidth, h = innerHeight; view?.resize(w, h, ctl.title && w > 760 ? Math.min(400, w * 0.42) / 2 : 0, ctl.title ? w <= 760 ? h * 0.27 : body.classList.contains('home') ? h * 0.1 : 0 : 0); }
 function tick(dt) {
   if (paused) return; if (flight?.on) { flight.tick(dt); return; } if (story?.on) { story.tick(dt); return; } if (levels?.on) { levels.tick(dt); return; }
   if (!playing) { // The worm puts on a show behind the menu.
@@ -164,19 +183,20 @@ function tick(dt) {
 function loop(t) { requestAnimationFrame(loop); const raw = t - last; last = t; if (raw > 0 && raw < 500) view.pace(raw); tick(Math.min(0.05, raw / 1000)); }
 
 async function boot() {
-  camp();
-  try { view = new View(canvas, calm); } catch { $('wait').textContent = 'This browser has 3D graphics (WebGL) turned off, so the desert can’t be drawn. Try another browser.'; return; }
-  loadWorld(); idle(); $('wait').textContent = 'Rolling out the ornithopter…'; await Promise.race([view.ready, new Promise(r => setTimeout(r, 12000))]); // slow line: start with the simple one, the model follows
-  size(); addEventListener('resize', size); $('wait').hidden = true; $('go').hidden = $('flyBtn').hidden = false;
-  flight = new FlightMode(view, { world: () => world, idle: () => { idle(); return run; }, done: () => { idle(); camp(); size(); $('flyBtn').focus({ preventScroll: true }); },
-    storm: () => story.due, crash: () => { ctl.title = false; size(); story.start('crash'); } });
-  story = new Story(view, { play: playWalk, day: () => { loadWorld(); idle(); }, done: () => { camp(); size(); $('go').focus({ preventScroll: true }); },
+  home = new Home($('home'), { campaign, mode: playMode, levels: () => menu.draw(), mute: () => { audio.start(); return toggleMute(); }, board: () => board?.open(undefined, { onClose: () => home.focus() }) }); showHome();
+  try { view = new View(canvas, calm); } catch { home.wait('This browser has 3D graphics (WebGL) turned off, so the desert can’t be drawn. Try another browser.', true); return; }
+  loadWorld(); idle(); home.wait('Rolling out the ornithopter…'); await Promise.race([view.ready, new Promise(r => setTimeout(r, 12000))]); // slow line: start with the simple one, the model follows
+  size(); addEventListener('resize', size);
+  flight = new FlightMode(view, { world: () => world, idle: () => { idle(); return run; }, done: () => { idle(); if (from === 'home') return showHome(); camp(); size(); $('flyBtn').focus({ preventScroll: true }); },
+    storm: () => !solo && story.due, crash: () => { ctl.title = false; size(); story.start('crash'); } });
+  story = new Story(view, { play: playWalk, day: () => { loadWorld(); idle(); }, done: showHome,
     walked: r => { if (r.time == null) return false; const res = saga.walked(r); story.exit(); levels.card(3, res); return true; } });
-  const home = () => { if (view.world !== world) loadWorld(); view.hidden = false; view.snap = true; idle(); camp(); size(); }, free = () => !(playing || flight.on || story.on || levels.on);
-  levels = new Levels(view, { mute: toggleMute, camp: home, play: id => { if (id === 1) begin(); else if (id === 2) $('flyBtn').click(); else { audio.start(); ctl.title = false; size(); save.walk?.crashed ? story.startWalk() : story.start('crash'); } } });
-  menu = new SagaMenu($('saga'), { play: id => free() && levels.play(id), scene: k => { if (!free()) return; audio.start(); ctl.title = false; size(); story.start(k); } }); story.menu(); menu.draw();
-  $('storyList').onclick = e => { const b = e.target.closest('button'); if (!b || playing || flight.on || story.on || levels.on) return; audio.start(); ctl.title = false; size(); story.start(b.dataset.k); };
+  levels = new Levels(view, { mute: toggleMute, finished, home: () => { if (view.world !== world) loadWorld(); view.hidden = false; view.snap = true; idle(); showHome(); }, play: id => { if (id === 1) begin(); else if (id === 2) takeOff({ cargo: 0 }); else { audio.start(); ctl.title = false; size(); save.walk?.crashed ? story.startWalk() : story.start('crash'); } } });
+  const shut = () => { home.open(false); };
+  menu = new SagaMenu($('saga'), { play: id => { if (free()) { shut(); from = 'home'; levels.play(id); } }, scene: k => { if (!free()) return; shut(); audio.start(); ctl.title = false; size(); story.start(k); } });
+  home.loaded();
+  import('./board.js').then(b => { board = b; const live = () => home.board(!!b.live); live(); addEventListener('boardlive', live); }).catch(() => {}); // the leaderboard is optional
   if (!window.__manual) requestAnimationFrame(t => { last = t; loop(t); });
-  window.sandwake = { flight, story, levels, saga, menu, get run() { return run; }, view, ctl, tick, begin, key, once, T }; // handy in the console
+  window.sandwake = { home, flight, story, levels, saga, menu, get run() { return run; }, view, ctl, tick, begin, key, once, T }; // handy in the console
 }
 setTimeout(boot, 30);

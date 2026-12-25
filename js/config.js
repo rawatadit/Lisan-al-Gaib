@@ -47,6 +47,7 @@ export const F = {
   dive: 114, divePitch: 1, brake: 16, brakeTime: 1.1, brakeCooldown: 7, overTime: 6,
   missiles: 4, lockTime: 0.7, lockAngle: 0.3, lockRange: 300, missile: 185, flares: 4, seeker: 42, seekerHit: 16, boostUse: 0.3, boostGain: 0.075,
   rollTime: 0.55, rollCooldown: 1.9, rollSpeed: 30, hull: 100, shot: 4, mine: 12, wall: 16, scrape: 7, maul: 34, spill: 0.6, bloom: 4,
+  mend: 35, rush: 96, bolt: 20, boltSafe: 34, // races
   burst: 9, spread: 2.6, hitRadius: 3.6, flight: 0.22, wake: 0.34, leap: 66, contract: 60,
 };
 // The long walk. Water is 0 to 100; costs are per second.
