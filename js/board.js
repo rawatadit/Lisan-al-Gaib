@@ -8,15 +8,9 @@
 //   <div id="feBoard"> gets the board of the run just flown, <div data-board="dunes"> the best of a course
 import { URL as HOST, KEY } from './boardkey.js';
 import { today } from './save.js';
+import { RACES } from './races.js';
 
-export const BOARDS = [
-  { id: 'race-dunes', mode: 'race', course: 'dunes', name: 'Dunes' },
-  { id: 'race-needle', mode: 'race', course: 'needle', name: 'Needle' },
-  { id: 'race-worm', mode: 'race', course: 'worm', name: 'Worm' },
-  { id: 'race-storm', mode: 'race', course: 'storm', name: 'Storm' },
-  { id: 'race-gauntlet', mode: 'race', course: 'gauntlet', name: 'Gauntlet' },
-  { id: 'spice-daily', mode: 'spice', course: 'daily', name: 'Daily desert' },
-];
+export const BOARDS = [...RACES.map(r => ({ id: `race-${r.id}`, mode: 'race', course: r.id, name: r.name })), { id: 'spice-daily', mode: 'spice', course: 'daily', name: 'Daily desert' }];
 export let live = false;
 
 // ---------- who is playing: a random key in this browser, no sign-up ----------
@@ -49,7 +43,8 @@ addEventListener('sandwake:score', async e => {
   const { day = today(), ...run } = e.detail, board = `${run.mode}-${run.course}`, t = ticket; ticket = null;
   const mine = last = { board, run, state: { wait: true } }; result();
   const a = t?.board === board ? await t.answer : { error: 'offline' }; let r = a;
-  if (a.run) { const args = { p_key: me.key, p_run: a.run, p_result: run, p_day: day }; r = await call('finish', args); if (r.error === 'offline') { me.unsent = [...me.unsent, { at: Date.now(), args }].slice(-10); keep(); r.later = true; } else flush(); }
+  if (a.run) { const args = { p_key: me.key, p_run: a.run, p_result: run, p_day: day }; for (let i = 0; i < 3; i++) { r = await call('finish', args); if (r.error !== 'clock') break; await new Promise(f => setTimeout(f, 4000)); } // a slow start on the line makes the server's clock run behind
+    if (r.error === 'offline') { me.unsent = [...me.unsent, { at: Date.now(), args }].slice(-10); keep(); r.later = true; } else flush(); }
   if (r.name && r.name !== me.name) { me.name = r.name; keep(); }
   if (mine === last) { mine.state = r; result(); } if (!r.error) cards();
 });
@@ -94,8 +89,10 @@ async function result() {
 
 // On course cards: the best run so far.
 export async function cards(root = document) {
-  if (!live) return; for (const c of root.querySelectorAll('[data-board]')) { const b = BOARDS.find(b => b.course === c.dataset.board); if (!b) continue; const d = await call('board', { p_board: b.id, p_key: me.key || null, p_limit: 1 }); if (d.error) return; c.className = 'lbcard'; c.replaceChildren(...(d.rows[0] ? [el('span', '', `Best: ${d.rows[0].name}, ${num(d.rows[0].score)}`)] : []), ...(d.me?.name ? [el('span', '', `You: ${nth(d.me.rank)}`)] : [])); }
+  if (!live) return; await Promise.all([...root.querySelectorAll('[data-board]')].map(async c => { const b = BOARDS.find(b => b.course === c.dataset.board); if (!b) return; const d = await call('board', { p_board: b.id, p_key: me.key || null, p_limit: 1 }); if (d.error) return; c.className = 'lbcard'; c.replaceChildren(...(d.rows[0] ? [el('span', '', `Best: ${d.rows[0].name}, ${num(d.rows[0].score)}`)] : []), ...(d.me?.name ? [el('span', '', `You: ${nth(d.me.rank)}`)] : [])); }));
 }
+
+addEventListener('sandwake:courses', () => cards(document.getElementById('races') || document)); // the course screen has just been drawn
 
 // ---------- the full board ----------
 let box, now, ask = 0;
